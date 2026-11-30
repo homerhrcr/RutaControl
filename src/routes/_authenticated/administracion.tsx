@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { CatalogoDialog, useCatalogo } from "@/components/CatalogSelect";
 import { UsuariosPage } from "./usuarios";
 import { AuditoriaPage } from "./auditoria";
-import { Map } from "lucide-react";
+import { MapIcon } from "lucide-react";
 import { EmpresasAdmin } from "@/components/EmpresasAdmin";
 import { EmpresaPerfil } from "@/components/EmpresaPerfil";
 import { CatalogosAdmin } from "@/components/CatalogosAdmin";
@@ -87,7 +87,7 @@ function RutaListaCard({ id, nombre }: { id: string; nombre: string }) {
   return (
     <Card className="space-y-2 p-4">
       <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary"><Map className="h-5 w-5" /></div>
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary"><MapIcon className="h-5 w-5" /></div>
         <div className="min-w-0"><p className="font-semibold">{nombre}</p><p className="text-xs text-muted-foreground">{ruta?.dia ? `Día: ${ruta.dia} · ` : ""}{clientes} cliente(s)</p></div>
       </div>
       <label className="block text-xs text-muted-foreground" htmlFor={`lista-ruta-${id}`}>Lista de precios de la ruta</label>

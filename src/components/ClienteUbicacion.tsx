@@ -1,4 +1,3 @@
-/// <reference types="google.maps" />
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Copy, ClipboardPaste, Crosshair, MapPin, Loader2, ExternalLink, X } from "lucide-react";
 import { toast } from "sonner";
-import { cargarMapaCliente } from "@/lib/google-maps-loader";
+import { cargarLeaflet, crearCapaBase, CENTRO_COSTA_RICA, type MapaLeaflet } from "@/lib/mapa-osm";
 import { leerCoordenadas, pegarCoordenadas } from "@/lib/coordenadas";
 
 type Posicion = { lat: number; lng: number };
@@ -19,8 +18,8 @@ export function ClienteUbicacion({ latitud, longitud, onChange }: Props) {
   const [error, setError] = useState("");
   const [seleccion, setSeleccion] = useState<Posicion | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<google.maps.Map | null>(null);
-  const marker = useRef<google.maps.Marker | null>(null);
+  const map = useRef<MapaLeaflet | null>(null);
+  const marker = useRef<MapaLeaflet | null>(null);
   const colocar = useRef<(pos: Posicion) => void>(() => {});
   let posicion: Posicion | null = null;
   try { posicion = leerCoordenadas(latitud, longitud); } catch { /* Validar al guardar. */ }
@@ -34,8 +33,7 @@ export function ClienteUbicacion({ latitud, longitud, onChange }: Props) {
       const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
       if (enMapa) {
         colocar.current(pos);
-        map.current?.setCenter(pos);
-        map.current?.setZoom(18);
+        map.current?.setView([pos.lat, pos.lng], 18);
       } else actualizar(pos);
       setGps(false);
       toast.success("Ubicación capturada");
@@ -55,38 +53,40 @@ export function ClienteUbicacion({ latitud, longitud, onChange }: Props) {
     colocar.current = setSeleccion;
     if (!navigator.onLine) { setError("Sin conexión: puede usar el GPS o ingresar las coordenadas."); return; }
     setLoading(true);
-    void cargarMapaCliente().then(() => {
+    void cargarLeaflet().then((L) => {
       if (cancelado || !container.current) return;
-      const mapa = new google.maps.Map(container.current, {
-        center: inicial ?? { lat: 9.9281, lng: -84.0907 }, zoom: inicial ? 17 : 9,
-        mapTypeId: "hybrid", mapTypeControl: true,
-        mapTypeControlOptions: { mapTypeIds: ["hybrid", "roadmap"] },
-        streetViewControl: false, fullscreenControl: false, clickableIcons: false,
-      });
+      const centro = inicial ?? CENTRO_COSTA_RICA;
+      const mapa: MapaLeaflet = L.map(container.current).setView([centro.lat, centro.lng], inicial ? 17 : 9);
+      const satelital = crearCapaBase(L, "satellite").addTo(mapa);
+      const clasico = crearCapaBase(L, "roadmap");
+      L.control.layers({ Satelital: satelital, "Clásico": clasico }, undefined, { position: "topright" }).addTo(mapa);
       map.current = mapa;
       colocar.current = (pos) => {
         setSeleccion(pos);
-        if (marker.current) marker.current.setPosition(pos);
+        if (marker.current) marker.current.setLatLng([pos.lat, pos.lng]);
         else {
-          const pin = new google.maps.Marker({ map: mapa, position: pos, draggable: true });
+          const pin = L.marker([pos.lat, pos.lng], { draggable: true }).addTo(mapa);
           marker.current = pin;
-          pin.addListener("dragend", (e: google.maps.MapMouseEvent) => {
-            if (e.latLng) setSeleccion({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+          pin.on("dragend", (e: { target: MapaLeaflet }) => {
+            const ll = e.target.getLatLng();
+            setSeleccion({ lat: ll.lat, lng: ll.lng });
           });
         }
       };
       if (inicial) colocar.current(inicial);
-      mapa.addListener("click", (e: google.maps.MapMouseEvent) => {
-        if (e.latLng) colocar.current({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+      mapa.on("click", (e: { latlng: { lat: number; lng: number } }) => {
+        colocar.current({ lat: e.latlng.lat, lng: e.latlng.lng });
       });
+      setTimeout(() => {
+        if (map.current === mapa) mapa.invalidateSize();
+      }, 250);
       setLoading(false);
     }).catch((e: unknown) => {
       if (!cancelado) { setLoading(false); setError(e instanceof Error ? e.message : "No se pudo cargar el mapa."); }
     });
     return () => {
       cancelado = true;
-      if (marker.current) { google.maps.event.clearInstanceListeners(marker.current); marker.current.setMap(null); }
-      if (map.current) google.maps.event.clearInstanceListeners(map.current);
+      map.current?.remove();
       marker.current = null;
       map.current = null;
     };

@@ -1,4 +1,3 @@
-/// <reference types="google.maps" />
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientes, useRutas, useInvalidate } from "@/lib/data";
@@ -7,6 +6,15 @@ import { Button } from "@/components/ui/button";
 import { CatalogSelect } from "@/components/CatalogSelect";
 import { MapPin, Crosshair, X, Loader2, Satellite, Map as MapIcon } from "lucide-react";
 import { toast } from "sonner";
+import {
+  cargarLeaflet,
+  crearCapaBase,
+  escaparHtml,
+  CENTRO_COSTA_RICA,
+  type Leaflet,
+  type MapaLeaflet,
+  type TipoMapa,
+} from "@/lib/mapa-osm";
 
 // Paleta de colores por ruta
 const COLORS = [
@@ -20,11 +28,7 @@ const COLORS = [
   "#65a30d",
 ];
 
-// Centro por defecto: Costa Rica
-const DEFAULT_CENTER = { lat: 9.9281, lng: -84.0907 };
-
-// La vista híbrida muestra imágenes satelitales con calles y nombres.
-type TipoMapa = "satellite" | "roadmap";
+// La vista satelital muestra imágenes con calles y nombres.
 const TIPO_MAPA_KEY = "rutadirecto_mapa_tipo";
 const TIPO_MAPA_LABEL: Record<TipoMapa, string> = {
   satellite: "Satelital",
@@ -41,36 +45,20 @@ function leerTipoMapa(): TipoMapa {
   return "satellite";
 }
 
-declare global {
-  interface Window {
-    google?: typeof google;
-    __initMapaRutas?: () => void;
-  }
-}
-
-function useGoogleMaps() {
-  const [ready, setReady] = useState(() => typeof window !== "undefined" && !!window.google?.maps);
-
+function useLeaflet(): Leaflet | null {
+  const [lib, setLib] = useState<Leaflet | null>(null);
   useEffect(() => {
-    if (window.google?.maps) {
-      setReady(true);
-      return;
-    }
-    const key = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY;
-    const channel = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID;
-    const existing = document.getElementById("gmaps-script");
-    window.__initMapaRutas = () => setReady(true);
-    if (existing) return;
-    const script = document.createElement("script");
-    script.id = "gmaps-script";
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&loading=async&callback=__initMapaRutas${
-      channel ? `&channel=${channel}` : ""
-    }`;
-    script.async = true;
-    document.head.appendChild(script);
+    let vivo = true;
+    cargarLeaflet()
+      .then((L) => {
+        if (vivo) setLib(L);
+      })
+      .catch(() => toast.error("No se pudo cargar el mapa"));
+    return () => {
+      vivo = false;
+    };
   }, []);
-
-  return ready;
+  return lib;
 }
 
 interface ClienteMapa {
@@ -85,7 +73,8 @@ interface ClienteMapa {
 }
 
 export function MapaRutas({ rutaInicial }: { rutaInicial?: string }) {
-  const ready = useGoogleMaps();
+  const L = useLeaflet();
+  const ready = L !== null;
   const { data: rutas } = useRutas();
   const { data: clientesRaw } = useClientes();
   const invalidate = useInvalidate();
@@ -101,10 +90,9 @@ export function MapaRutas({ rutaInicial }: { rutaInicial?: string }) {
   }, [rutaInicial]);
 
   const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstance = useRef<google.maps.Map | null>(null);
-  const markers = useRef<google.maps.Marker[]>([]);
-  const linea = useRef<google.maps.Polyline | null>(null);
-  const infoWindow = useRef<google.maps.InfoWindow | null>(null);
+  const mapInstance = useRef<MapaLeaflet | null>(null);
+  const capaBase = useRef<MapaLeaflet | null>(null);
+  const capaPuntos = useRef<MapaLeaflet | null>(null);
   const marcandoRef = useRef<ClienteMapa | null>(null);
   marcandoRef.current = marcando;
 
@@ -158,37 +146,51 @@ export function MapaRutas({ rutaInicial }: { rutaInicial?: string }) {
 
   // Inicializar mapa
   useEffect(() => {
-    if (!ready || !mapRef.current || mapInstance.current) return;
-    mapInstance.current = new google.maps.Map(mapRef.current, {
-      center: DEFAULT_CENTER,
-      zoom: 9,
-      mapTypeId: tipoMapa === "satellite" ? "hybrid" : "roadmap",
-      mapTypeControl: false,
-      streetViewControl: false,
-      clickableIcons: false,
-    });
-    infoWindow.current = new google.maps.InfoWindow();
+    if (!L || !mapRef.current || mapInstance.current) return;
+    const mapa: MapaLeaflet = L.map(mapRef.current).setView(
+      [CENTRO_COSTA_RICA.lat, CENTRO_COSTA_RICA.lng],
+      9,
+    );
+    mapInstance.current = mapa;
+    capaPuntos.current = L.layerGroup().addTo(mapa);
 
-    mapInstance.current.addListener("click", (e: google.maps.MapMouseEvent) => {
+    mapa.on("click", (e: { latlng: { lat: number; lng: number } }) => {
       const target = marcandoRef.current;
-      if (!target || !e.latLng) return;
-      void guardarUbicacion(target, e.latLng.lat(), e.latLng.lng());
+      if (!target) return;
+      void guardarUbicacion(target, e.latlng.lat, e.latlng.lng);
     });
+
+    return () => {
+      mapa.remove();
+      mapInstance.current = null;
+      capaBase.current = null;
+      capaPuntos.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [L]);
+
+  // Cambiar entre satelital y clásico, y recordar la elección
+  useEffect(() => {
+    if (!L || !mapInstance.current) return;
+    capaBase.current?.remove();
+    capaBase.current = crearCapaBase(L, tipoMapa).addTo(mapInstance.current);
+    try {
+      localStorage.setItem(TIPO_MAPA_KEY, tipoMapa);
+    } catch {
+      // almacenamiento no disponible
+    }
+  }, [L, tipoMapa]);
 
   // Pintar marcadores
   useEffect(() => {
-    if (!ready || !mapInstance.current) return;
-    markers.current.forEach((m) => m.setMap(null));
-    markers.current = [];
-    linea.current?.setMap(null);
-    linea.current = null;
+    if (!L || !mapInstance.current || !capaPuntos.current) return;
+    const mapa = mapInstance.current;
+    const grupo = capaPuntos.current;
+    grupo.clearLayers();
     const ordenDe = (c: ClienteMapa) => c.rutas.find((r) => r.id === rutaFiltro)?.orden ?? 9999;
     const enOrden = rutaFiltro !== "todas" ? [...conUbicacion].sort((a, b) => ordenDe(a) - ordenDe(b)) : conUbicacion;
 
-    const bounds = new google.maps.LatLngBounds();
-    let count = 0;
+    const puntos: [number, number][] = [];
 
     enOrden.forEach((c, idx) => {
       const parada = rutaFiltro !== "todas" ? idx + 1 : null;
@@ -197,64 +199,43 @@ export function MapaRutas({ rutaInicial }: { rutaInicial?: string }) {
           ? rutaFiltro
           : c.rutaId;
       const color = colorRutaId ? colorPorRuta.get(colorRutaId) ?? "#64748b" : "#64748b";
-      const pos = { lat: c.latitud!, lng: c.longitud! };
-      const marker = new google.maps.Marker({
-        position: pos,
-        map: mapInstance.current!,
+      const pos: [number, number] = [c.latitud!, c.longitud!];
+      const tamano = parada ? 26 : 16;
+      const icono = L.divIcon({
+        className: "",
+        iconSize: [tamano, tamano],
+        iconAnchor: [tamano / 2, tamano / 2],
+        html: `<div style="width:100%;height:100%;box-sizing:border-box;border-radius:9999px;background:${color};border:2px solid #ffffff;box-shadow:0 1px 3px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#ffffff;font:700 11px/1 sans-serif">${parada ?? ""}</div>`,
+      });
+      L.marker(pos, {
+        icon: icono,
         title: parada ? `${parada}. ${c.nombre}` : c.nombre,
-        label: parada ? { text: String(parada), color: "#ffffff", fontSize: "11px", fontWeight: "700" } : undefined,
-        zIndex: parada ? 1000 - parada : undefined,
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: parada ? 12 : 8,
-          fillColor: color,
-          fillOpacity: 1,
-          strokeColor: "#ffffff",
-          strokeWeight: 2,
-        },
-      });
-      marker.addListener("click", () => {
-        infoWindow.current?.setContent(
-          `<div style="font-size:13px"><strong>${parada ? `Parada ${parada}: ` : ""}${c.nombre}</strong><br/>${
-            c.rutaNombre ?? "Sin ruta"
-          }${c.direccion ? `<br/>${c.direccion}` : ""}</div>`,
-        );
-        infoWindow.current?.open(mapInstance.current!, marker);
-      });
-      markers.current.push(marker);
-      bounds.extend(pos);
-      count++;
+        zIndexOffset: parada ? 1000 - parada : 0,
+      })
+        .bindPopup(
+          `<div style="font-size:13px"><strong>${parada ? `Parada ${parada}: ` : ""}${escaparHtml(c.nombre)}</strong><br/>${escaparHtml(
+            c.rutaNombre ?? "Sin ruta",
+          )}${c.direccion ? `<br/>${escaparHtml(c.direccion)}` : ""}</div>`,
+        )
+        .addTo(grupo);
+      puntos.push(pos);
     });
 
-    if (rutaFiltro !== "todas" && enOrden.length > 1) {
-      const color = colorPorRuta.get(rutaFiltro) ?? "#0891b2";
-      linea.current = new google.maps.Polyline({
-        map: mapInstance.current,
-        path: enOrden.map((c) => ({ lat: c.latitud!, lng: c.longitud! })),
-        strokeColor: color,
-        strokeOpacity: 0.9,
-        strokeWeight: 3,
-        icons: [{ icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3 }, offset: "50%", repeat: "120px" }],
-      });
+    if (rutaFiltro !== "todas" && puntos.length > 1) {
+      L.polyline(puntos, {
+        color: colorPorRuta.get(rutaFiltro) ?? "#0891b2",
+        weight: 3,
+        opacity: 0.9,
+      }).addTo(grupo);
     }
 
-    if (count > 0) {
-      mapInstance.current.fitBounds(bounds, 60);
-      if (count === 1) mapInstance.current.setZoom(15);
+    if (puntos.length === 1) {
+      mapa.setView(puntos[0], 15);
+    } else if (puntos.length > 1) {
+      mapa.fitBounds(L.latLngBounds(puntos), { padding: [60, 60] });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, conUbicacion, colorPorRuta, rutaFiltro]);
-
-  // Cambiar entre satelital y clásico, y recordar la elección
-  useEffect(() => {
-    if (!ready || !mapInstance.current) return;
-    mapInstance.current.setMapTypeId(tipoMapa === "satellite" ? "hybrid" : "roadmap");
-    try {
-      localStorage.setItem(TIPO_MAPA_KEY, tipoMapa);
-    } catch {
-      // almacenamiento no disponible
-    }
-  }, [ready, tipoMapa]);
+  }, [L, conUbicacion, colorPorRuta, rutaFiltro]);
 
   async function guardarUbicacion(c: ClienteMapa, lat: number, lng: number) {
     setGuardando(true);

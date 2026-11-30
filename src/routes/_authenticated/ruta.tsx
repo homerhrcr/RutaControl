@@ -40,7 +40,7 @@ import {
   Check,
   Navigation,
   List,
-  Map,
+  MapIcon,
   CheckCircle2,
   Package,
 } from "lucide-react";
@@ -331,7 +331,7 @@ export function RutaPage() {
               className="h-7 px-2.5 text-xs"
               onClick={() => setVista("mapa")}
             >
-              <Map className="mr-1 h-3.5 w-3.5" /> Mapa
+              <MapIcon className="mr-1 h-3.5 w-3.5" /> Mapa
             </Button>
           </div>
         </div>

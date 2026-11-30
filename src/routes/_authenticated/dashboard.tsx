@@ -23,7 +23,7 @@ import {
   AreaChart,
   Area,
 } from "recharts";
-import { TrendingUp, CreditCard, AlertTriangle, Wallet, Map, Receipt, ClipboardList, Undo2, PiggyBank, Landmark } from "lucide-react";
+import { TrendingUp, CreditCard, AlertTriangle, Wallet, MapIcon, Receipt, ClipboardList, Undo2, PiggyBank, Landmark } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -322,7 +322,7 @@ export function DashboardPage() {
               <Card key={r.id} className="p-4">
                 <div className="mb-3 flex items-center gap-2">
                   <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted" style={{ color: PALETA[i % PALETA.length] }}>
-                    <Map className="h-5 w-5" />
+                    <MapIcon className="h-5 w-5" />
                   </div>
                   <h3 className="font-bold">{r.nombre}</h3>
                 </div>

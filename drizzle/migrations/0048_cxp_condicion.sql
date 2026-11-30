@@ -1,0 +1,1 @@
+ALTER TABLE public.cuentas_por_pagar ADD COLUMN condicion text NOT NULL DEFAULT 'credito' CHECK (condicion IN ('contado','credito'));

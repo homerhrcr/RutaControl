@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/cuentas-por-pagar")({
 type Pago = { id: string; fecha: string; monto: number; medio_pago: string | null; referencia: string | null };
 type Cuenta = {
   id: string; fecha: string; proveedor: string; producto: string; cantidad: number; unidad: string;
-  monto: number; pagado: number; estado: string; notas: string | null; numero_factura: string | null; cancelada_en: string | null;
+  monto: number; pagado: number; estado: string; notas: string | null; numero_factura: string | null; cancelada_en: string | null; condicion: string;
   pagos_cuentas_por_pagar: Pago[];
 };
 
@@ -146,7 +146,8 @@ function CuentasPorPagarPage() {
               return (
                 <tr key={c.id} className="border-t">
                   <td className="p-2 whitespace-nowrap">{fFecha(c.fecha)}</td>
-                  <td className="p-2 font-medium">{c.proveedor}{c.numero_factura && <div className="text-xs font-normal text-muted-foreground">Fact. {c.numero_factura}</div>}</td>
+                  <td className="p-2 font-medium">{c.proveedor}{c.numero_factura && <div className="text-xs font-normal text-muted-foreground">Fact. {c.numero_factura}</div>}
+                    <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${c.condicion === "contado" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{c.condicion === "contado" ? "Contado" : "Crédito"}</span></td>
                   <td className="p-2">{c.producto}</td>
                   <td className="p-2 text-right whitespace-nowrap">{Number(c.cantidad).toLocaleString("es-CR")} {c.unidad}</td>
                   <td className="p-2 text-right">{formatCRC(Number(c.monto))}</td>
@@ -334,8 +335,8 @@ function NuevaCuenta({ onClose, onSaved, cuenta }: { onClose: () => void; onSave
   const unidadPred = unidades.find((u) => u.predeterminado && u.activo)?.etiqueta ?? unidades.find((u) => u.activo)?.etiqueta ?? "unidad";
   const [f, setF] = useState(cuenta ? {
     fecha: cuenta.fecha.slice(0, 10), proveedor: cuenta.proveedor, producto: cuenta.producto, cantidad: String(cuenta.cantidad),
-    unidad: cuenta.unidad, monto: String(cuenta.monto), numero_factura: cuenta.numero_factura ?? "", notas: cuenta.notas ?? "",
-  } : { fecha: hoy(), proveedor: "", producto: "", cantidad: "1", unidad: "", monto: "", numero_factura: "", notas: "" });
+    unidad: cuenta.unidad, monto: String(cuenta.monto), numero_factura: cuenta.numero_factura ?? "", notas: cuenta.notas ?? "", condicion: cuenta.condicion ?? "credito", medio: MEDIOS[0],
+  } : { fecha: hoy(), proveedor: "", producto: "", cantidad: "1", unidad: "", monto: "", numero_factura: "", notas: "", condicion: "credito", medio: MEDIOS[0] });
   const [saving, setSaving] = useState(false);
   const [adminProv, setAdminProv] = useState(false);
   const [adminUni, setAdminUni] = useState(false);
@@ -364,7 +365,7 @@ function NuevaCuenta({ onClose, onSaved, cuenta }: { onClose: () => void; onSave
     if (!(cantidad > 0) || !(monto > 0)) return toast.error("Cantidad y monto deben ser mayores a cero");
     const datos = {
       fecha: f.fecha, proveedor: f.proveedor.trim(), producto: f.producto.trim(), cantidad, unidad, monto: r2(monto),
-      numero_factura: f.numero_factura.trim() || null, notas: f.notas.trim() || null,
+      numero_factura: f.numero_factura.trim() || null, notas: f.notas.trim() || null, condicion: f.condicion,
     };
     setSaving(true);
     let error;
@@ -378,7 +379,11 @@ function NuevaCuenta({ onClose, onSaved, cuenta }: { onClose: () => void; onSave
         cancelada_en: cancelado ? (cuenta.cancelada_en ?? new Date().toISOString()) : null,
       }).eq("id", cuenta.id));
     } else {
-      ({ error } = await supabase.from("cuentas_por_pagar").insert(datos));
+      const id = crypto.randomUUID();
+      ({ error } = await supabase.from("cuentas_por_pagar").insert({ ...datos, id }));
+      if (!error && f.condicion === "contado") {
+        ({ error } = await supabase.from("pagos_cuentas_por_pagar").insert({ cuenta_id: id, fecha: f.fecha, monto: r2(monto), medio_pago: f.medio, referencia: null }));
+      }
     }
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -392,6 +397,19 @@ function NuevaCuenta({ onClose, onSaved, cuenta }: { onClose: () => void; onSave
       <DialogContent className="max-w-xl">
         <DialogHeader><DialogTitle>{cuenta ? "Editar cuenta por pagar" : "Registrar cuenta por pagar"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1 sm:col-span-2"><Label>Condición de la compra</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant={f.condicion === "contado" ? "default" : "outline"} onClick={() => setF({ ...f, condicion: "contado" })}>Contado</Button>
+              <Button type="button" variant={f.condicion === "credito" ? "default" : "outline"} onClick={() => setF({ ...f, condicion: "credito" })}>Crédito</Button>
+            </div>
+            {!cuenta && f.condicion === "contado" && <p className="text-xs text-muted-foreground">Se registrará pagada de una vez y pasará al Histórico.</p>}
+          </div>
+          {!cuenta && f.condicion === "contado" && (
+            <div className="space-y-1 sm:col-span-2"><Label>Forma de pago</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={f.medio} onChange={set("medio")}>
+                {MEDIOS.map((m) => <option key={m}>{m}</option>)}
+              </select></div>
+          )}
           <div className="space-y-1"><Label>Fecha de compra</Label><Input type="date" value={f.fecha} onChange={set("fecha")} /></div>
           <div className="space-y-1">
             <div className="flex items-center justify-between"><Label>Proveedor</Label><button type="button" className={enlace} onClick={() => setAdminProv(true)}>Administrar</button></div>

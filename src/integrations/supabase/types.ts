@@ -766,6 +766,7 @@ export type Database = {
         Row: {
           cancelada_en: string | null
           cantidad: number
+          condicion: string
           created_at: string
           estado: string
           fecha: string
@@ -784,6 +785,7 @@ export type Database = {
         Insert: {
           cancelada_en?: string | null
           cantidad?: number
+          condicion?: string
           created_at?: string
           estado?: string
           fecha?: string
@@ -802,6 +804,7 @@ export type Database = {
         Update: {
           cancelada_en?: string | null
           cantidad?: number
+          condicion?: string
           created_at?: string
           estado?: string
           fecha?: string

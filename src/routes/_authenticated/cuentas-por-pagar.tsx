@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCRC } from "@/lib/format";
 import { toast } from "sonner";
-import { Plus, Receipt, Search, Check, ChevronsUpDown, Trash2 } from "lucide-react";
+import { Plus, Receipt, Search, Check, ChevronsUpDown, Trash2, Pencil } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Switch } from "@/components/ui/switch";
@@ -60,6 +60,20 @@ function CuentasPorPagarPage() {
   const [nueva, setNueva] = useState(false);
   const [pagando, setPagando] = useState<Cuenta | null>(null);
   const [detalle, setDetalle] = useState<Cuenta | null>(null);
+  const [editando, setEditando] = useState<Cuenta | null>(null);
+  const [borrando, setBorrando] = useState<Cuenta | null>(null);
+  const [eliminandoBusy, setEliminandoBusy] = useState(false);
+  const { isAdmin } = useAuth();
+  async function eliminarCuenta() {
+    if (!borrando) return;
+    setEliminandoBusy(true);
+    const { error, count } = await supabase.from("cuentas_por_pagar").delete({ count: "exact" }).eq("id", borrando.id);
+    setEliminandoBusy(false);
+    if (error) return toast.error(error.message);
+    if (!count) return toast.error("No tiene permiso para eliminar esta cuenta");
+    toast.success("Cuenta por pagar eliminada");
+    setBorrando(null); refrescar();
+  }
 
   const { data: cuentas = [] } = useQuery({
     queryKey: ["cuentas_por_pagar"],
@@ -139,7 +153,9 @@ function CuentasPorPagarPage() {
                   <td className="p-2 text-right">{formatCRC(Number(c.pagado))}</td>
                   <td className="p-2 text-right font-semibold">{tab === "historico" ? "Cancelado" : formatCRC(saldo)}</td>
                   <td className="p-2 text-right whitespace-nowrap space-x-1">
-                    <Button size="sm" variant="ghost" onClick={() => setDetalle(c)}><Receipt className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Ver pagos" title="Ver pagos" onClick={() => setDetalle(c)}><Receipt className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Editar cuenta" title="Editar cuenta" onClick={() => setEditando(c)}><Pencil className="h-4 w-4" /></Button>
+                    {isAdmin && <Button size="sm" variant="ghost" aria-label="Eliminar cuenta" title="Eliminar cuenta" onClick={() => setBorrando(c)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
                     {tab === "pendientes" && <Button size="sm" onClick={() => setPagando(c)}>Abonar / Cancelar</Button>}
                   </td>
                 </tr>
@@ -150,6 +166,25 @@ function CuentasPorPagarPage() {
       </Card>
 
       {nueva && <NuevaCuenta onClose={() => setNueva(false)} onSaved={refrescar} />}
+      {editando && <NuevaCuenta cuenta={editando} onClose={() => setEditando(null)} onSaved={refrescar} />}
+      <Dialog open={!!borrando} onOpenChange={(o) => !o && setBorrando(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>¿Eliminar esta cuenta por pagar?</DialogTitle></DialogHeader>
+          {borrando && (
+            <div className="space-y-2 text-sm">
+              <p><strong>{borrando.proveedor}</strong> · {borrando.producto} · {formatCRC(Number(borrando.monto))}</p>
+              {(borrando.pagos_cuentas_por_pagar ?? []).length > 0 && (
+                <p className="text-destructive">También se borrarán los {borrando.pagos_cuentas_por_pagar.length} pago(s) registrados ({formatCRC(Number(borrando.pagado))}).</p>
+              )}
+              <p className="text-muted-foreground">Esta acción no se puede deshacer.</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBorrando(null)}>Cancelar</Button>
+            <Button variant="destructive" disabled={eliminandoBusy} onClick={eliminarCuenta}>Eliminar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {pagando && <PagoDialog cuenta={pagando} onClose={() => setPagando(null)} onSaved={refrescar} />}
       <Dialog open={!!detalle} onOpenChange={(o) => !o && setDetalle(null)}>
         <DialogContent>
@@ -290,14 +325,17 @@ function ProveedoresDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NuevaCuenta({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function NuevaCuenta({ onClose, onSaved, cuenta }: { onClose: () => void; onSaved: () => void; cuenta?: Cuenta }) {
   const qc = useQueryClient();
   const { isAdmin } = useAuth();
   const { data: provs = [] } = useProveedores();
   const { data: productos = [] } = useProductos(true);
   const { data: unidades = [] } = useOpciones("unidad_medida");
   const unidadPred = unidades.find((u) => u.predeterminado && u.activo)?.etiqueta ?? unidades.find((u) => u.activo)?.etiqueta ?? "unidad";
-  const [f, setF] = useState({ fecha: hoy(), proveedor: "", producto: "", cantidad: "1", unidad: "", monto: "", numero_factura: "", notas: "" });
+  const [f, setF] = useState(cuenta ? {
+    fecha: cuenta.fecha.slice(0, 10), proveedor: cuenta.proveedor, producto: cuenta.producto, cantidad: String(cuenta.cantidad),
+    unidad: cuenta.unidad, monto: String(cuenta.monto), numero_factura: cuenta.numero_factura ?? "", notas: cuenta.notas ?? "",
+  } : { fecha: hoy(), proveedor: "", producto: "", cantidad: "1", unidad: "", monto: "", numero_factura: "", notas: "" });
   const [saving, setSaving] = useState(false);
   const [adminProv, setAdminProv] = useState(false);
   const [adminUni, setAdminUni] = useState(false);
@@ -324,14 +362,27 @@ function NuevaCuenta({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     const monto = Number(f.monto.replace(",", "."));
     if (!f.proveedor.trim() || !f.producto.trim()) return toast.error("Seleccione proveedor y producto");
     if (!(cantidad > 0) || !(monto > 0)) return toast.error("Cantidad y monto deben ser mayores a cero");
-    setSaving(true);
-    const { error } = await supabase.from("cuentas_por_pagar").insert({
+    const datos = {
       fecha: f.fecha, proveedor: f.proveedor.trim(), producto: f.producto.trim(), cantidad, unidad, monto: r2(monto),
       numero_factura: f.numero_factura.trim() || null, notas: f.notas.trim() || null,
-    });
+    };
+    setSaving(true);
+    let error;
+    if (cuenta) {
+      const pagado = Number(cuenta.pagado);
+      if (r2(monto) < pagado - 0.001) { setSaving(false); return toast.error(`El monto no puede ser menor a lo ya pagado (${formatCRC(pagado)})`); }
+      const cancelado = pagado >= r2(monto) - 0.001;
+      ({ error } = await supabase.from("cuentas_por_pagar").update({
+        ...datos,
+        estado: cancelado ? "cancelado" : pagado > 0 ? "parcial" : "pendiente",
+        cancelada_en: cancelado ? (cuenta.cancelada_en ?? new Date().toISOString()) : null,
+      }).eq("id", cuenta.id));
+    } else {
+      ({ error } = await supabase.from("cuentas_por_pagar").insert(datos));
+    }
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("Cuenta por pagar registrada");
+    toast.success(cuenta ? "Cuenta por pagar actualizada" : "Cuenta por pagar registrada");
     onSaved(); onClose();
   }
 
@@ -339,7 +390,7 @@ function NuevaCuenta({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
-        <DialogHeader><DialogTitle>Registrar cuenta por pagar</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{cuenta ? "Editar cuenta por pagar" : "Registrar cuenta por pagar"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label>Fecha de compra</Label><Input type="date" value={f.fecha} onChange={set("fecha")} /></div>
           <div className="space-y-1">

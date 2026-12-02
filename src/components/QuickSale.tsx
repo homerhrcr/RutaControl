@@ -111,9 +111,22 @@ export function QuickSale({
     if (!carga) return toast.error(sinCamion);
     if (!preciosListos) return toast.error("No se han cargado los precios del cliente");
     if (delta > 0 && p.precioInfo && !p.precioInfo.valido) return toast.error(`${p.nombre}: ${p.precioInfo.mensaje}`);
-    if (carga && delta > 0 && (cart[p.id]?.cantidad ?? 0) + (cart[`${p.id}#regalia`]?.cantidad ?? 0) + delta > disponibleCamion(inventario.find((d) => d.producto_id === p.id) ?? { producto_id: p.id, preventa: 0, extra: 0, vendido: 0, devuelto: 0, merma: 0 })) {
-      toast.error("No hay más unidades disponibles en este camión");
-      return;
+    if (carga && delta > 0) {
+      const disp = inventario.filter((d) => d.producto_id === p.id).reduce((s, d) => s + disponibleCamion(d), 0);
+      const usado = (cart[p.id]?.cantidad ?? 0) + (cart[`${p.id}#regalia`]?.cantidad ?? 0);
+      const resta = Math.round((disp - usado) * 1000) / 1000;
+      if (resta <= 0) {
+        toast.error("No hay más unidades disponibles en este camión");
+        return;
+      }
+      // Si queda menos de lo que se quiere sumar (p. ej. 0,67 kg), se agrega solo lo que queda.
+      if (delta > resta) {
+        if (delta > 1) {
+          toast.error(`Solo hay ${resta} disponibles en el camión`);
+          return;
+        }
+        delta = resta;
+      }
     }
     setCart((prev) => {
       const cur = prev[p.id]?.cantidad ?? 0;

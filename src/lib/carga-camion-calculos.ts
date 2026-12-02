@@ -30,7 +30,7 @@ export function reservasPedidos(pedidos: PedidoCarga[], excluir: Set<string> = n
 export function validarVentaCamion(detalle: ExistenciaCamion[], items: { producto_id: string; cantidad: number }[]) {
   for (const [id, cantidad] of sumarProductos(items)) {
     const d = detalle.find((x) => x.producto_id === id);
-    if (!Number.isFinite(cantidad) || cantidad <= 0 || !d || cantidad > disponibleCamion(d)) return false;
+    if (!Number.isFinite(cantidad) || cantidad <= 0 || !d || Math.round(cantidad * 1000) > Math.round(disponibleCamion(d) * 1000)) return false;
   }
   return items.length > 0;
 }

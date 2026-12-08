@@ -357,10 +357,12 @@ export async function registrarAbono(params: {
     if (existente) return;
   }
   // Saldo real del servidor (el local puede estar desactualizado si se registró offline)
-  const { data: credActual } = await supabase.from("creditos").select("saldo").eq("id", params.credito_id).maybeSingle();
+  const { data: credActual, error: cErr } = await supabase.from("creditos").select("saldo").eq("id", params.credito_id).maybeSingle();
+  if (cErr) throw cErr;
   const saldoBase = credActual ? Number(credActual.saldo) : params.saldoActual;
+  const abonoId = params.id ?? crypto.randomUUID();
   const { error: aErr } = await supabase.from("abonos").insert({
-    ...(params.id ? { id: params.id } : {}),
+    id: abonoId,
     credito_id: params.credito_id,
     cliente_id: params.cliente_id,
     monto: params.monto,
@@ -370,11 +372,18 @@ export async function registrarAbono(params: {
   });
   if (aErr) throw aErr;
 
+  // El saldo debe bajar sí o sí: si la actualización no afecta ninguna fila, se revierte el abono
   const nuevoSaldo = Math.max(0, saldoBase - params.monto);
-  await supabase
+  const { data: credNuevo, error: uErr } = await supabase
     .from("creditos")
     .update({ saldo: nuevoSaldo, estado: nuevoSaldo === 0 ? "cancelado" : "al_dia" })
-    .eq("id", params.credito_id);
+    .eq("id", params.credito_id)
+    .select("id")
+    .maybeSingle();
+  if (uErr || !credNuevo) {
+    await supabase.from("abonos").delete().eq("id", abonoId);
+    throw new Error(uErr?.message ?? "No se pudo actualizar el saldo del crédito");
+  }
 
   await supabase.from("auditoria").insert({
     usuario_id: params.cobrador_id,

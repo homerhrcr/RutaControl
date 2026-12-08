@@ -233,6 +233,10 @@ export function RutaPage() {
     invalidate(["saldos-map", "resumen-dia", "visitados-hoy", "ventas-cliente", "creditos-pendientes", "cargas_camion", "ventas-camion", "productos"]);
   }
 
+  function onAbonoDone() {
+    invalidate(["saldos-map", "resumen-dia", "visitados-hoy", "ventas-cliente", "abonos-cliente", "creditos-pendientes", "creditos-cliente", "creditos-cliente-detalle"]);
+  }
+
   function startOrden() {
     setOrderList([...ordenados]);
     setOrdenMode(true);
@@ -513,7 +517,7 @@ export function RutaPage() {
       {vista === "mapa" && <MapaRutas rutaInicial={rutaId === "all" ? "todas" : rutaId} />}
 
       <QuickSale cliente={saleClient} open={!!saleClient} onClose={() => setSaleClient(null)} onDone={onSaleDone} />
-      <AbonoDialog cliente={abonoClient} open={!!abonoClient} onClose={() => setAbonoClient(null)} onDone={onSaleDone} />
+      <AbonoDialog cliente={abonoClient} open={!!abonoClient} onClose={() => setAbonoClient(null)} onDone={onAbonoDone} />
       <HistorialCliente cliente={histClient} open={!!histClient} onClose={() => setHistClient(null)} />
     </div>
   );

@@ -109,6 +109,24 @@ export function useCreditosClienteDetalle(clienteId?: string) {
 }
 
 
+/** Saldos históricos (deudas anteriores sin venta) del cliente, pagados o no. */
+export function useSaldosHistoricosCliente(clienteId?: string) {
+  return useQuery({
+    queryKey: ["creditos-cliente-detalle", "saldos-historicos", clienteId],
+    enabled: !!clienteId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("creditos")
+        .select("id, fecha, monto, saldo")
+        .eq("cliente_id", clienteId!)
+        .is("venta_id", null)
+        .order("fecha", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 export function useCreditosPendientes() {
   return useQuery({
     queryKey: ["creditos-pendientes"],

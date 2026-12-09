@@ -31,8 +31,17 @@ export function calcularEstadoCuenta(
   creditosPendientes: any[],
   desde?: string,
   hasta?: string,
+  saldosHistoricos: any[] = [],
 ): EstadoCuenta {
-  const vs = (ventas ?? []).filter((v) => enRango(v.fecha, desde, hasta));
+  const historicos = (saldosHistoricos ?? [])
+    .filter((c) => enRango(c.fecha, desde, hasta))
+    .map((c) => ({
+      fecha: c.fecha,
+      metodo_pago: "credito",
+      total: Number(c.monto ?? 0),
+      detalle_ventas: [{ cantidad: 1, nombre_producto: "Saldo histórico", total_linea: Number(c.monto ?? 0) }],
+    }));
+  const vs = [...(ventas ?? []).filter((v) => enRango(v.fecha, desde, hasta)), ...historicos];
   const as = (abonos ?? []).filter((a) => enRango(a.fecha, desde, hasta));
   const compras = vs.reduce((s, v) => s + Number(v.total ?? 0), 0);
   const pagadoContado = vs.filter((v) => v.metodo_pago !== "credito").reduce((s, v) => s + Number(v.total ?? 0), 0);

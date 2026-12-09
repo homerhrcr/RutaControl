@@ -7,6 +7,7 @@ import {
   eliminarFactura,
   eliminarAbono,
   useCliente,
+  useSaldosHistoricosCliente,
 } from "@/lib/data";
 import { calcularEstadoCuenta, textoWhatsApp } from "@/lib/estado-cuenta";
 import { enviarEstadoCuentaPorCorreo } from "@/lib/correo-estado-cuenta.functions";
@@ -27,7 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Banknote, CreditCard, HandCoins, AlertCircle, Copy, MessageCircle, Mail, Trash2, Pencil, Printer } from "lucide-react";
+import { Banknote, CreditCard, HandCoins, AlertCircle, Copy, MessageCircle, Mail, Trash2, Pencil, Printer, X, History } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { editarPrecioLineaVenta } from "@/lib/precios.functions";
@@ -38,7 +39,8 @@ import { Tiquete, type TiqueteData } from "@/components/Tiquete";
 
 type Evento =
   | { tipo: "venta"; id: string; fecha: string; venta: any }
-  | { tipo: "abono"; id: string; fecha: string; monto: number };
+  | { tipo: "abono"; id: string; fecha: string; monto: number }
+  | { tipo: "saldo"; id: string; fecha: string; monto: number; saldo: number };
 
 export function HistorialCliente({
   cliente,
@@ -60,8 +62,9 @@ export function HistorialCliente({
   const { isAdmin } = useAuth();
   const { data: empresa } = useEmpresa();
   const invalidate = useInvalidate();
-  const { data: ventas, isLoading: lv } = useVentasCliente(cliente?.id, 100);
-  const { data: abonos, isLoading: la } = useAbonosCliente(cliente?.id, 100);
+  const { data: ventas, isLoading: lv } = useVentasCliente(cliente?.id, 1000);
+  const { data: abonos, isLoading: la } = useAbonosCliente(cliente?.id, 1000);
+  const { data: saldosHistoricos, isLoading: ls } = useSaldosHistoricosCliente(cliente?.id);
   const { data: todosPendientes } = useCreditosClienteDetalle(cliente?.id);
   const pendientes = limitarCreditos(todosPendientes ?? [], creditoIds);
   const [desde, setDesde] = useState("");
@@ -265,7 +268,7 @@ export function HistorialCliente({
   }
 
   async function copiarWhatsApp() {
-    const ec = calcularEstadoCuenta(ventas ?? [], abonos ?? [], todosPendientes ?? [], desde || undefined, hasta || undefined);
+    const ec = calcularEstadoCuenta(ventas ?? [], abonos ?? [], todosPendientes ?? [], desde || undefined, hasta || undefined, saldosHistoricos ?? []);
     try {
       await navigator.clipboard.writeText(textoWhatsApp(ec, empresa?.nombre ?? "", cliente?.nombre ?? "", formatCRC));
       toast.success("Estado de cuenta copiado para WhatsApp");
@@ -310,6 +313,13 @@ export function HistorialCliente({
         fecha: a.fecha ?? "",
         monto: Number(a.monto ?? 0),
       })),
+      ...(saldosHistoricos ?? []).map((c) => ({
+        tipo: "saldo" as const,
+        id: c.id,
+        fecha: c.fecha ?? "",
+        monto: Number(c.monto ?? 0),
+        saldo: Number(c.saldo ?? 0),
+      })),
     ];
     return all
       .filter((e) => {
@@ -319,16 +329,17 @@ export function HistorialCliente({
         return true;
       })
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
-  }, [ventas, abonos, desde, hasta]);
+  }, [ventas, abonos, saldosHistoricos, desde, hasta]);
 
-  const totalVentas = eventos
-    .filter((e) => e.tipo === "venta")
-    .reduce((s, e: any) => s + Number(e.venta.total ?? 0), 0);
+  const totalVentas = eventos.reduce(
+    (s, e) => s + (e.tipo === "venta" ? Number(e.venta.total ?? 0) : e.tipo === "saldo" ? e.monto : 0),
+    0,
+  );
   const totalAbonos = eventos
     .filter((e) => e.tipo === "abono")
     .reduce((s, e: any) => s + Number(e.monto ?? 0), 0);
 
-  const isLoading = lv || la;
+  const isLoading = lv || la || ls;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -342,13 +353,21 @@ export function HistorialCliente({
         {!soloDeuda && (<div className="grid grid-cols-2 gap-2 border-b p-3">
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Desde</label>
-            <Input type="date" className="h-9" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <Input type="date" className="h-9 text-base" value={desde} onChange={(e) => setDesde(e.target.value)} />
           </div>
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">Hasta</label>
-            <Input type="date" className="h-9" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            <Input type="date" className="h-9 text-base" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </div>
+          <p className="col-span-2 text-xs text-muted-foreground">
+            {desde || hasta ? "Mostrando solo el periodo elegido." : "Mostrando todo el histórico."}
+          </p>
           <div className="col-span-2 flex flex-wrap gap-2 pt-1">
+            {(desde || hasta) && (
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { setDesde(""); setHasta(""); }}>
+                <X className="h-4 w-4" /> Ver todo
+              </Button>
+            )}
             <Button size="sm" variant="outline" className="gap-1.5" onClick={copiarWhatsApp}>
               <MessageCircle className="h-4 w-4" /> Copiar para WhatsApp
             </Button>
@@ -458,6 +477,21 @@ export function HistorialCliente({
                 month: "short",
                 year: "numeric",
               });
+              if (e.tipo === "saldo") {
+                return (
+                  <div key={`s-${e.id}`} className="rounded-xl border border-primary/40 bg-primary/5 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                        <History className="h-4 w-4 shrink-0 text-primary" /> Saldo histórico · {fechaTxt}
+                      </span>
+                      <span className="font-black">{formatCRC(e.monto)}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Deuda anterior · {e.saldo > 0 ? `pendiente ${formatCRC(e.saldo)}` : "pagada"}
+                    </p>
+                  </div>
+                );
+              }
               if (e.tipo === "abono") {
                 return (
                   <div key={`a-${e.id}`} className="rounded-xl border border-accent/40 bg-accent/5 p-3">

@@ -61,9 +61,10 @@ export function EntregarPedido({ pedido, onClose, vendedorId }: { pedido: any; o
     if (!carga || !validarVentaRuta(carga, pedido.ruta_id ?? carga.ruta_id, descontarPendientes(carga, pendientes, pedido.venta_id ?? pedido.id), entregados)) return toast.error("No hay un camión activo de la ruta con existencias suficientes para entregar este pedido");
     setBusy(true);
     const ventaP = { id: pedido.venta_id ?? pedido.id, carga_id: cargaId, cliente_id: pedido.cliente_id, ruta_id: pedido.ruta_id, vendedor_id: vendedorId, items: entregados, descuento: 0, metodo, medio_pago: medio, referencia_pago: referencia };
+    let extrasHechos = false;
     if (!navigator.onLine) {
       await queueEntrega(pedido.id, ventaP);
-      await extras(ventaP.id);
+      try { await extras(ventaP.id); } catch { toast.warning("La entrega quedó guardada, pero revisa el comprobante o abono de este cliente"); }
       setBusy(false);
       toast.info("Sin conexión: la entrega se facturará al reconectar");
       return onClose();
@@ -85,6 +86,7 @@ export function EntregarPedido({ pedido, onClose, vendedorId }: { pedido: any; o
       const { error } = await supabase.from("pedidos").update({ estado: "entregado", venta_id: venta.id }).eq("id", pedido.id);
       if (error) throw error;
       toast.success("Pedido entregado y facturado");
+      extrasHechos = true;
       const abono = await extras(venta.id);
       invalidate(["pedidos", "ventas", "productos", "creditos", "creditos-pendientes", "cargas_camion", "ventas-camion", "resumen-dia", "visitados-hoy", "saldos-map"]);
       setTiquete({
@@ -105,7 +107,10 @@ export function EntregarPedido({ pedido, onClose, vendedorId }: { pedido: any; o
       // El teléfono puede decir "en línea" sin señal real: la entrega se guarda en el dispositivo y no se pierde
       if (/fetch|network|timeout|conex/i.test(String(e?.message ?? ""))) {
         await queueEntrega(pedido.id, ventaP);
-        await extras(ventaP.id);
+        // El abono ya pudo registrarse antes del corte: no se repite
+        if (!extrasHechos) {
+          try { await extras(ventaP.id); } catch { toast.warning("La entrega quedó guardada, pero revisa el comprobante o abono de este cliente"); }
+        }
         toast.info("Sin señal: la entrega se facturará al reconectar");
         return onClose();
       }

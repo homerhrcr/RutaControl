@@ -329,6 +329,14 @@ class ConflictError extends Error {
   }
 }
 
+/** true si el fallo se debe a la red (no hay señal o se cortó), no a un rechazo del servidor. */
+function esErrorDeRed(e: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (e instanceof TypeError) return true;
+  const msg = String((e as { message?: unknown })?.message ?? e ?? "");
+  return /failed to fetch|networkerror|network request failed|load failed|network|timeout|timed out|aborted|internet/i.test(msg);
+}
+
 async function registrarConflicto(op: OutboxOp, e: ConflictError) {
   const { error } = await supabase.from("sync_conflicts").upsert(
     {
@@ -467,7 +475,7 @@ export async function syncQueue(): Promise<number> {
             e = e2;
           }
         }
-        // Se conserva en el dispositivo y se reintenta luego (en orden, sin pérdida)
+        // Se conserva en el dispositivo y se reintenta luego (sin pérdida)
         await putOp({
           ...op,
           status: "FAILED",
@@ -475,7 +483,8 @@ export async function syncQueue(): Promise<number> {
           last_error: String(e?.message ?? e),
         });
         setProgress({ failed: true });
-        break;
+        // Sin señal: se detiene y se reintenta en orden. Rechazo del servidor: se sigue con las demás.
+        if (esErrorDeRed(e)) break;
       }
     }
   } finally {

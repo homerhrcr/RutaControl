@@ -102,6 +102,13 @@ export function EntregarPedido({ pedido, onClose, vendedorId }: { pedido: any; o
         abono: abono ? { monto: abono.aplicado, saldo: abono.saldo } : null,
       });
     } catch (e: any) {
+      // El teléfono puede decir "en línea" sin señal real: la entrega se guarda en el dispositivo y no se pierde
+      if (/fetch|network|timeout|conex/i.test(String(e?.message ?? ""))) {
+        await queueEntrega(pedido.id, ventaP);
+        await extras(ventaP.id);
+        toast.info("Sin señal: la entrega se facturará al reconectar");
+        return onClose();
+      }
       toast.error(e.message ?? "No se pudo entregar");
     } finally {
       setBusy(false);

@@ -68,7 +68,7 @@ export interface EvidenciaParams {
 }
 
 export type OutboxStatus = "PENDING" | "PROCESSING" | "SYNCED" | "FAILED" | "CONFLICT";
-export type OutboxEntity = "ventas" | "abonos" | "evidencias" | "pedidos" | "pedido_estado" | "entregas" | "devoluciones";
+export type OutboxEntity = "ventas" | "abonos" | "evidencias" | "pedidos" | "pedido_estado" | "entregas" | "devoluciones" | "orden_ruta";
 
 export interface PedidoParams {
   id: string;
@@ -83,7 +83,8 @@ export interface PedidoParams {
 export interface PedidoEstadoParams { id: string; ids: string[]; estado: string }
 export interface EntregaParams { id: string; pedido_id: string; venta: VentaParams }
 export interface DevolucionParams { id: string; [k: string]: unknown }
-type AnyPayload = VentaParams | AbonoParams | EvidenciaParams | PedidoParams | PedidoEstadoParams | EntregaParams | DevolucionParams;
+export interface OrdenRutaParams { id: string; ruta_id: string; items: { cliente_id: string; posicion: number }[]; usuario_id: string }
+type AnyPayload = VentaParams | AbonoParams | EvidenciaParams | PedidoParams | PedidoEstadoParams | EntregaParams | DevolucionParams | OrdenRutaParams;
 
 export interface OutboxOp {
   operation_id: string;
@@ -427,6 +428,27 @@ async function procesarEntrega(p: EntregaParams) {
   if (error) throw error;
 }
 
+export function queueOrdenRuta(p: OrdenRutaParams) {
+  return enqueue("orden_ruta", p, p.usuario_id);
+}
+
+async function procesarOrdenRuta(p: OrdenRutaParams) {
+  const { data: org, error: eOrg } = await supabase.rpc("current_organization_id");
+  if (eOrg) throw eOrg;
+  const ahora = new Date().toISOString();
+  const filas = p.items.map((i) => ({
+    organization_id: org as string,
+    ruta_id: p.ruta_id,
+    cliente_id: i.cliente_id,
+    posicion: i.posicion,
+    actualizado_en: ahora,
+  }));
+  const { error } = await supabase
+    .from("orden_ruta_aprendido")
+    .upsert(filas, { onConflict: "organization_id,ruta_id,cliente_id" });
+  if (error) throw error;
+}
+
 /* ---------------- Sincronización ---------------- */
 
 let syncing = false;
@@ -459,7 +481,8 @@ export async function syncQueue(): Promise<number> {
         else if (op.entity === "devoluciones") {
           const { error } = await supabase.rpc("registrar_devolucion", { p: op.payload as never });
           if (error) throw error;
-        } else await procesarEvidencia(op.payload as EvidenciaParams, op);
+        } else if (op.entity === "orden_ruta") await procesarOrdenRuta(op.payload as OrdenRutaParams);
+        else await procesarEvidencia(op.payload as EvidenciaParams, op);
         await deleteOp(op.operation_id);
         done++;
         setProgress({ done });

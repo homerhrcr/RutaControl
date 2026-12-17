@@ -1417,6 +1417,58 @@ export type Database = {
           },
         ]
       }
+      orden_ruta_aprendido: {
+        Row: {
+          actualizado_en: string
+          cliente_id: string
+          created_at: string
+          id: string
+          organization_id: string
+          posicion: number
+          ruta_id: string
+        }
+        Insert: {
+          actualizado_en?: string
+          cliente_id: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          posicion?: number
+          ruta_id: string
+        }
+        Update: {
+          actualizado_en?: string
+          cliente_id?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          posicion?: number
+          ruta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orden_ruta_aprendido_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orden_ruta_aprendido_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orden_ruta_aprendido_ruta_id_fkey"
+            columns: ["ruta_id"]
+            isOneToOne: false
+            referencedRelation: "rutas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_members: {
         Row: {
           created_at: string

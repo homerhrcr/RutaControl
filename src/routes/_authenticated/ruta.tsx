@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCRC } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { MetodoResumen } from "@/lib/resumen-ventas";
 import { toast } from "sonner";
 import {
   Search,
@@ -294,12 +295,12 @@ export function RutaPage() {
       <div className="space-y-4 p-4 md:p-6">
         {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
         {/* resumen */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-          <StatCard icon={ShoppingBag} label="Ventas hoy" value={formatCRC(resumen?.totalVentas ?? 0)} />
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
+          <StatCard icon={ShoppingBag} label="Ventas hoy" value={formatCRC(resumen?.totalVentas ?? 0)} resumen="todas" ruta={rutaId === "all" ? undefined : rutaId} />
           <StatCard icon={Wallet} label="Cobrado hoy" value={formatCRC(resumen?.cobrado ?? 0)} tone="accent" />
-          <StatCard icon={Wallet} label="Cobrado en efectivo" value={formatCRC(resumen?.efectivo ?? 0)} tone="accent" />
-          <StatCard icon={Wallet} label="Cobrado SINPE / transferencia" value={formatCRC(resumen?.electronico ?? 0)} tone="accent" />
-          <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" />
+          <StatCard icon={Wallet} label="Cobrado en efectivo" value={formatCRC(resumen?.efectivo ?? 0)} tone="accent" resumen="efectivo" ruta={rutaId === "all" ? undefined : rutaId} />
+          <StatCard icon={Wallet} label="Cobrado SINPE / transferencia" value={formatCRC(resumen?.electronico ?? 0)} tone="accent" resumen="sinpe" ruta={rutaId === "all" ? undefined : rutaId} />
+          <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" resumen="credito" ruta={rutaId === "all" ? undefined : rutaId} />
           <StatCard icon={Receipt} label="Gastos hoy" value={formatCRC(resumen?.gastosTotal ?? 0)} tone="destructive" />
           <StatCard icon={Users} label="Clientes visitados" value={String(resumen?.visitados ?? 0)} />
         </div>
@@ -528,21 +529,37 @@ function StatCard({
   label,
   value,
   tone = "primary",
+  resumen,
+  ruta,
 }: {
   icon: typeof ShoppingBag;
   label: string;
   value: string;
   tone?: "primary" | "accent" | "warning" | "destructive";
+  /** Si viene, el indicador abre el resumen filtrado por ese método. */
+  resumen?: MetodoResumen;
+  ruta?: string;
 }) {
   const toneClass =
     tone === "accent" ? "bg-accent/15 text-accent" : tone === "warning" ? "bg-warning/20 text-warning" : tone === "destructive" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary";
-  return (
-    <Card className="p-3">
+  const tarjeta = (
+    <Card className={cn("h-full p-3", resumen && "transition-colors hover:border-primary")}>
       <div className={cn("mb-2 grid h-9 w-9 place-items-center rounded-lg", toneClass)}>
         <Icon className="h-5 w-5" />
       </div>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="truncate text-lg font-black">{value}</p>
     </Card>
+  );
+  if (!resumen) return tarjeta;
+  return (
+    <Link
+      to="/resumen-ruta"
+      search={{ metodo: resumen, ruta }}
+      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={`Ver resumen: ${label}`}
+    >
+      {tarjeta}
+    </Link>
   );
 }

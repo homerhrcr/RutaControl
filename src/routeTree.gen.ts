@@ -34,6 +34,7 @@ import { Route as AuthenticatedPedidosRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedPosRouteImport } from './routes/_authenticated/pos'
 import { Route as AuthenticatedProductosRouteImport } from './routes/_authenticated/productos'
 import { Route as AuthenticatedReportesRouteImport } from './routes/_authenticated/reportes'
+import { Route as AuthenticatedResumenRutaRouteImport } from './routes/_authenticated/resumen-ruta'
 import { Route as AuthenticatedRutaRouteImport } from './routes/_authenticated/ruta'
 import { Route as AuthenticatedRutasRouteImport } from './routes/_authenticated/rutas'
 import { Route as AuthenticatedSincronizacionRouteImport } from './routes/_authenticated/sincronizacion'
@@ -176,6 +177,12 @@ const AuthenticatedReportesRoute = AuthenticatedReportesRouteImport.update({
   path: '/reportes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedResumenRutaRoute =
+  AuthenticatedResumenRutaRouteImport.update({
+    id: '/resumen-ruta',
+    path: '/resumen-ruta',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRutaRoute = AuthenticatedRutaRouteImport.update({
   id: '/ruta',
   path: '/ruta',
@@ -261,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/pos': typeof AuthenticatedPosRoute
   '/productos': typeof AuthenticatedProductosRoute
   '/reportes': typeof AuthenticatedReportesRoute
+  '/resumen-ruta': typeof AuthenticatedResumenRutaRoute
   '/ruta': typeof AuthenticatedRutaRoute
   '/rutas': typeof AuthenticatedRutasRoute
   '/sincronizacion': typeof AuthenticatedSincronizacionRoute
@@ -298,6 +306,7 @@ export interface FileRoutesByTo {
   '/pos': typeof AuthenticatedPosRoute
   '/productos': typeof AuthenticatedProductosRoute
   '/reportes': typeof AuthenticatedReportesRoute
+  '/resumen-ruta': typeof AuthenticatedResumenRutaRoute
   '/ruta': typeof AuthenticatedRutaRoute
   '/rutas': typeof AuthenticatedRutasRoute
   '/sincronizacion': typeof AuthenticatedSincronizacionRoute
@@ -337,6 +346,7 @@ export interface FileRoutesById {
   '/_authenticated/pos': typeof AuthenticatedPosRoute
   '/_authenticated/productos': typeof AuthenticatedProductosRoute
   '/_authenticated/reportes': typeof AuthenticatedReportesRoute
+  '/_authenticated/resumen-ruta': typeof AuthenticatedResumenRutaRoute
   '/_authenticated/ruta': typeof AuthenticatedRutaRoute
   '/_authenticated/rutas': typeof AuthenticatedRutasRoute
   '/_authenticated/sincronizacion': typeof AuthenticatedSincronizacionRoute
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/productos'
     | '/reportes'
+    | '/resumen-ruta'
     | '/ruta'
     | '/rutas'
     | '/sincronizacion'
@@ -413,6 +424,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/productos'
     | '/reportes'
+    | '/resumen-ruta'
     | '/ruta'
     | '/rutas'
     | '/sincronizacion'
@@ -451,6 +463,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pos'
     | '/_authenticated/productos'
     | '/_authenticated/reportes'
+    | '/_authenticated/resumen-ruta'
     | '/_authenticated/ruta'
     | '/_authenticated/rutas'
     | '/_authenticated/sincronizacion'
@@ -652,6 +665,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReportesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/resumen-ruta': {
+      id: '/_authenticated/resumen-ruta'
+      path: '/resumen-ruta'
+      fullPath: '/resumen-ruta'
+      preLoaderRoute: typeof AuthenticatedResumenRutaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ruta': {
       id: '/_authenticated/ruta'
       path: '/ruta'
@@ -754,6 +774,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPosRoute: typeof AuthenticatedPosRoute
   AuthenticatedProductosRoute: typeof AuthenticatedProductosRoute
   AuthenticatedReportesRoute: typeof AuthenticatedReportesRoute
+  AuthenticatedResumenRutaRoute: typeof AuthenticatedResumenRutaRoute
   AuthenticatedRutaRoute: typeof AuthenticatedRutaRoute
   AuthenticatedRutasRoute: typeof AuthenticatedRutasRoute
   AuthenticatedSincronizacionRoute: typeof AuthenticatedSincronizacionRoute
@@ -785,6 +806,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPosRoute: AuthenticatedPosRoute,
   AuthenticatedProductosRoute: AuthenticatedProductosRoute,
   AuthenticatedReportesRoute: AuthenticatedReportesRoute,
+  AuthenticatedResumenRutaRoute: AuthenticatedResumenRutaRoute,
   AuthenticatedRutaRoute: AuthenticatedRutaRoute,
   AuthenticatedRutasRoute: AuthenticatedRutasRoute,
   AuthenticatedSincronizacionRoute: AuthenticatedSincronizacionRoute,

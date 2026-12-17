@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { registrarVenta, type CartItem, useVentasCliente, useCliente } from "@/lib/data";
 import { useProductosCliente } from "@/lib/listas-precios";
 import { EditarPrecioDialog } from "@/components/EditarPrecioDialog";
@@ -53,6 +53,7 @@ export function QuickSale({
   const [regaliaCant, setRegaliaCant] = useState("1");
   const [regaliaMotivo, setRegaliaMotivo] = useState("");
   const [search, setSearch] = useState("");
+  const buscarRef = useRef<HTMLInputElement | null>(null);
   const [descuento, setDescuento] = useState(0);
   const [busy, setBusy] = useState(false);
   const [tiquete, setTiquete] = useState<TiqueteData | null>(null);
@@ -333,14 +334,25 @@ export function QuickSale({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              ref={buscarRef}
               placeholder="Buscar o pistolear código…"
-              className="pl-9"
+              className="pl-9 pr-10 text-base"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && search.trim() && buscarPorCodigo(productos ?? [], search)) { e.preventDefault(); porCodigo(search); setSearch(""); }
               }}
             />
+            {search && (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => { setSearch(""); buscarRef.current?.focus(); }}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <Button variant="outline" size="icon" disabled={!carga} onClick={() => setCamara(true)} className="shrink-0" aria-label="Leer código con la cámara">
             <ScanBarcode className="h-4 w-4" />

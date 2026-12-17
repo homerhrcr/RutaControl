@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tiquete, type TiqueteData } from "@/components/Tiquete";
 import { toast } from "sonner";
-import { Plus, Minus, Search, Repeat, X, Banknote, CreditCard, Pencil, ScanBarcode, Gift, History } from "lucide-react";
+import { Plus, Minus, Search, Repeat, X, Banknote, CreditCard, Pencil, ScanBarcode, Gift, History, HandCoins } from "lucide-react";
 import { buscarPorCodigo, useLectorPistola, avisoLectura } from "@/lib/codigo-barras";
 import { EscanerCamara } from "@/components/EscanerCamara";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ import { rutaDeCredito } from "@/lib/cobranza-rutas";
 import { PagoCampos, pagoVacio, errorPago, useMedioPredeterminado, useGuardarComprobante, type PagoDatos } from "@/components/PagoCampos";
 import { AbonoEnVenta, registrarAbonosVisita } from "@/components/AbonoEnVenta";
 import { FichaClienteVenta } from "@/components/FichaClienteVenta";
+import { AbonarCreditosVenta } from "@/components/AbonarCreditosVenta";
 
 export function QuickSale({
   cliente,
@@ -61,6 +62,7 @@ export function QuickSale({
   const [pago, setPago] = useState<PagoDatos>(pagoVacio);
   const [abonoMonto, setAbonoMonto] = useState(0);
   const [fichaOpen, setFichaOpen] = useState(false);
+  const [abonarOpen, setAbonarOpen] = useState(false);
   const medioDefecto = useMedioPredeterminado();
   const guardarComprobante = useGuardarComprobante();
   const { data: creditosCliente = [] } = useCreditosCliente(cliente?.id);
@@ -150,7 +152,7 @@ export function QuickSale({
     avisoLectura(true);
     add(p as any, 1);
   }
-  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio && !fichaOpen, porCodigo);
+  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio && !fichaOpen && !abonarOpen, porCodigo);
 
   function repeatLast() {
     if (!carga) return toast.error(sinCamion);
@@ -308,6 +310,9 @@ export function QuickSale({
           <div className="flex shrink-0 items-center gap-1">
             <Button variant="outline" size="sm" className="gap-1.5" disabled={!cliente} onClick={() => setFichaOpen(true)}>
               <History className="h-4 w-4" /> Ver cliente
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5" disabled={!cliente} onClick={() => setAbonarOpen(true)}>
+              <HandCoins className="h-4 w-4" /> Abonar
             </Button>
             <Button variant="ghost" size="icon" onClick={onClose}>
               <X className="h-5 w-5" />
@@ -573,6 +578,14 @@ export function QuickSale({
       onClose={() => setFichaOpen(false)}
       clienteId={cliente?.id ?? null}
       clienteNombre={cliente?.nombre ?? ""}
+    />
+
+    <AbonarCreditosVenta
+      open={abonarOpen && !!cliente}
+      onClose={() => setAbonarOpen(false)}
+      clienteId={cliente?.id ?? ""}
+      clienteNombre={cliente?.nombre ?? ""}
+      creditos={creditosRuta}
     />
 
     <Tiquete data={tiquete} open={!!tiquete} onClose={() => setTiquete(null)} />

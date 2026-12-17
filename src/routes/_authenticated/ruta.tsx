@@ -1,6 +1,6 @@
 import { desglosarMedio } from "@/lib/pago-mixto";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRutas, useClientes, useInvalidate, guardarOrdenRuta } from "@/lib/data";
@@ -45,6 +45,7 @@ import {
   MapIcon,
   CheckCircle2,
   Package,
+  X,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/ruta")({
@@ -73,6 +74,7 @@ export function RutaPage() {
   const { data: rutas } = useRutas();
   const [rutaId, setRutaId] = useState<string | "all">("all");
   const [search, setSearch] = useState("");
+  const buscarClienteRef = useRef<HTMLInputElement | null>(null);
   const [saleClient, setSaleClient] = useState<any | null>(null);
   const [abonoClient, setAbonoClient] = useState<any | null>(null);
   const [histClient, setHistClient] = useState<any | null>(null);
@@ -415,7 +417,17 @@ export function RutaPage() {
         {vista === "lista" && !ordenMode && (
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Buscar cliente…" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {search && (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         )}
 

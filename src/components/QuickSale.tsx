@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tiquete, type TiqueteData } from "@/components/Tiquete";
 import { toast } from "sonner";
-import { Plus, Minus, Search, Repeat, X, Banknote, CreditCard, Pencil, ScanBarcode, Gift } from "lucide-react";
+import { Plus, Minus, Search, Repeat, X, Banknote, CreditCard, Pencil, ScanBarcode, Gift, History } from "lucide-react";
 import { buscarPorCodigo, useLectorPistola, avisoLectura } from "@/lib/codigo-barras";
 import { EscanerCamara } from "@/components/EscanerCamara";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,7 @@ import { useCreditosCliente } from "@/lib/data";
 import { rutaDeCredito } from "@/lib/cobranza-rutas";
 import { PagoCampos, pagoVacio, errorPago, useMedioPredeterminado, useGuardarComprobante, type PagoDatos } from "@/components/PagoCampos";
 import { AbonoEnVenta, registrarAbonosVisita } from "@/components/AbonoEnVenta";
+import { FichaClienteVenta } from "@/components/FichaClienteVenta";
 
 export function QuickSale({
   cliente,
@@ -59,6 +60,7 @@ export function QuickSale({
   const [editPrecio, setEditPrecio] = useState<CartItem | null>(null);
   const [pago, setPago] = useState<PagoDatos>(pagoVacio);
   const [abonoMonto, setAbonoMonto] = useState(0);
+  const [fichaOpen, setFichaOpen] = useState(false);
   const medioDefecto = useMedioPredeterminado();
   const guardarComprobante = useGuardarComprobante();
   const { data: creditosCliente = [] } = useCreditosCliente(cliente?.id);
@@ -148,7 +150,7 @@ export function QuickSale({
     avisoLectura(true);
     add(p as any, 1);
   }
-  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio, porCodigo);
+  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio && !fichaOpen, porCodigo);
 
   function repeatLast() {
     if (!carga) return toast.error(sinCamion);
@@ -303,9 +305,14 @@ export function QuickSale({
             <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
             <p className="truncate text-xs text-primary">{listaNombre}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-5 w-5" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="outline" size="sm" className="gap-1.5" disabled={!cliente} onClick={() => setFichaOpen(true)}>
+              <History className="h-4 w-4" /> Ver cliente
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
         </DialogHeader>
 
         <div className="border-b px-3 py-2">
@@ -560,6 +567,13 @@ export function QuickSale({
         </div>
       </DialogContent>
     </Dialog>
+
+    <FichaClienteVenta
+      open={fichaOpen && !!cliente}
+      onClose={() => setFichaOpen(false)}
+      clienteId={cliente?.id ?? null}
+      clienteNombre={cliente?.nombre ?? ""}
+    />
 
     <Tiquete data={tiquete} open={!!tiquete} onClose={() => setTiquete(null)} />
     </>

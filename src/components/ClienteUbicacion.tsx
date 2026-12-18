@@ -39,7 +39,8 @@ export function ClienteUbicacion({ latitud, longitud, onChange }: Props) {
       toast.success("Ubicación capturada");
     }, (e) => {
       setGps(false);
-      toast.error(e.code === 1 ? "Permita el acceso a su ubicación para usar el GPS." : "No se pudo obtener la ubicación. Puede ingresar las coordenadas.");
+      if (e.code === 1) toast.error("Permiso de ubicación denegado. Actívelo en Configuración > Aplicaciones > Ruta Directo > Permisos > Ubicación (en el navegador: candado de la barra de direcciones > Permisos > Ubicación). Mientras tanto puede escribir o pegar las coordenadas.", { duration: 12000 });
+      else toast.error("No se pudo obtener la ubicación. Verifique que el GPS del equipo esté encendido o ingrese las coordenadas.");
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
 

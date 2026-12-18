@@ -471,7 +471,7 @@ export function RutaPage() {
                   key={s.key}
                   type="button"
                   aria-expanded={!!abiertas[s.key]}
-                  onClick={() => setAbiertas((p) => ({ ...p, [s.key]: !p[s.key] }))}
+                  onClick={() => setAbiertas((p) => ({ [s.key]: !p[s.key] }))}
                   className={cn(
                     "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-2 text-center text-xs font-bold leading-tight",
                     abiertas[s.key] ? "border-primary bg-primary/10 text-primary" : "bg-card",

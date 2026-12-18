@@ -16,7 +16,7 @@ import { OrdenRuta } from "@/components/OrdenRuta";
 import { moverAPosicion } from "@/lib/orden-ruta";
 import { useOrdenAprendido, guardarOrdenAprendido } from "@/lib/orden-aprendido";
 import { EvidenciaButton } from "@/components/EvidenciaButton";
-import { useCargasCamion } from "@/lib/carga-camion";
+import { useCargasCamion, usePendientesCamion, descontarPendientes, disponibleCamion } from "@/lib/carga-camion";
 import { FinalizarRutaButton } from "@/components/EstadoRuta";
 import { useOnline } from "@/lib/offline";
 import { Link } from "@tanstack/react-router";
@@ -90,10 +90,18 @@ export function RutaPage() {
   const { isAdmin } = useAuth();
   const online = useOnline();
   const { data: cargas } = useCargasCamion();
+  const { data: pendientesCamion } = usePendientesCamion();
+  const [dispoOpen, setDispoOpen] = useState(false);
   // Solo rutas con camión cargado y en curso; finalizadas o cerradas desaparecen.
   const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || c.vendedor_id === user?.id));
   const rutasActivas = (rutas ?? []).filter((r) => cargasEnRuta.some((c) => c.ruta_id === r.id));
   const misCargas = cargasEnRuta.filter((c) => c.ruta_id === rutaId);
+  // productos del camión con unidades libres (sin lo reservado ni lo vendido offline)
+  const disponibilidad = misCargas[0]
+    ? descontarPendientes(misCargas[0], pendientesCamion ?? [])
+        .map((d) => ({ ...d, libre: disponibleCamion(d) }))
+        .filter((d) => d.libre > 0)
+    : [];
   useEffect(() => {
     if (!rutasActivas.length) return;
     if (!rutasActivas.some((r) => r.id === rutaId)) setRutaId(rutasActivas[0].id);
@@ -429,6 +437,11 @@ export function RutaPage() {
                 </Button>
               </>
             )}
+            {!ordenMode && misCargas.length > 0 && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDispoOpen(true)}>
+                <Package className="h-4 w-4" /> Disponibilidad de productos
+              </Button>
+            )}
           </div>
         )}
 
@@ -612,6 +625,24 @@ export function RutaPage() {
           </DialogContent>
         </Dialog>
       )}
+
+      <Dialog open={dispoOpen} onOpenChange={setDispoOpen}>
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Disponibilidad de productos</DialogTitle></DialogHeader>
+          {disponibilidad.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No hay productos con unidades disponibles.</p>
+          ) : (
+            <div className="divide-y">
+              {disponibilidad.map((d) => (
+                <div key={d.producto_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="min-w-0 break-words font-medium">{d.nombre_producto}</span>
+                  <span className="shrink-0 font-bold">{Math.round(d.libre * 1000) / 1000}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {vista === "mapa" && <MapaRutas rutaInicial={rutaId === "all" ? "todas" : rutaId} />}
 

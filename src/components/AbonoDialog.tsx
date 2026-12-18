@@ -15,12 +15,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { HandCoins } from "lucide-react";
+import { HandCoins, Pencil } from "lucide-react";
 import { limitarCreditos } from "@/lib/cobranza-rutas";
 import { PagoCampos, pagoVacio, errorPago, useMedioPredeterminado, useGuardarComprobante, type PagoDatos } from "@/components/PagoCampos";
+import { EditarClienteDialog } from "@/components/EditarClienteDialog";
 
 export function AbonoDialog({
-  cliente,
+  cliente: clienteProp,
   open,
   onClose,
   onDone,
@@ -34,6 +35,10 @@ export function AbonoDialog({
   creditoIds?: string[];
   rutaNombre?: string;
 }) {
+  const [editadoCli, setEditadoCli] = useState<{ id: string; nombre: string } | null>(null);
+  const [editarCli, setEditarCli] = useState(false);
+  // nombre actualizado al editar el cliente desde el abono (sin salir)
+  const cliente = clienteProp && editadoCli?.id === clienteProp.id ? { ...clienteProp, nombre: editadoCli.nombre } : clienteProp;
   const { user } = useAuth();
   const { data: todosCreditos, refetch } = useCreditosCliente(cliente?.id);
   const creditos = limitarCreditos(todosCreditos ?? [], creditoIds);
@@ -122,6 +127,9 @@ export function AbonoDialog({
         <div className="space-y-4">
           <div className="rounded-xl bg-muted p-4 text-center">
             <p className="text-sm text-muted-foreground">{cliente?.nombre}</p>
+            <Button type="button" variant="outline" size="sm" className="mt-2 h-8 gap-1.5" disabled={!cliente} onClick={() => setEditarCli(true)}>
+              <Pencil className="h-3.5 w-3.5" /> Editar cliente
+            </Button>
             {rutaNombre && <p className="text-xs text-muted-foreground">{rutaNombre}</p>}
             <p className="text-3xl font-black text-destructive">{formatCRC(saldoTotal)}</p>
             <p className="text-xs text-muted-foreground">Saldo pendiente</p>
@@ -176,6 +184,12 @@ export function AbonoDialog({
           </div>
         </div>
       </DialogContent>
+      <EditarClienteDialog
+        open={editarCli}
+        clienteId={cliente?.id ?? null}
+        onClose={() => setEditarCli(false)}
+        onSaved={(d) => setEditadoCli(d)}
+      />
     </Dialog>
   );
 }

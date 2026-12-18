@@ -36,6 +36,7 @@ import { TelegramEnviar } from "@/components/TelegramCliente";
 import { limitarCreditos } from "@/lib/cobranza-rutas";
 import { EditarCreditoDialog } from "@/components/EditarCreditoDialog";
 import { Tiquete, type TiqueteData } from "@/components/Tiquete";
+import { EditarClienteDialog } from "@/components/EditarClienteDialog";
 
 type Evento =
   | { tipo: "venta"; id: string; fecha: string; venta: any }
@@ -43,7 +44,7 @@ type Evento =
   | { tipo: "saldo"; id: string; fecha: string; monto: number; saldo: number };
 
 export function HistorialCliente({
-  cliente,
+  cliente: clienteProp,
   open,
   onClose,
   soloDeuda = false,
@@ -59,6 +60,10 @@ export function HistorialCliente({
   rutaNombre?: string;
   ventaInicial?: string;
 }) {
+  const [editadoCli, setEditadoCli] = useState<{ id: string; nombre: string } | null>(null);
+  const [editarCli, setEditarCli] = useState(false);
+  // nombre actualizado al editar el cliente desde el historial (sin salir)
+  const cliente = clienteProp && editadoCli?.id === clienteProp.id ? { ...clienteProp, nombre: editadoCli.nombre } : clienteProp;
   const { isAdmin } = useAuth();
   const { data: empresa } = useEmpresa();
   const invalidate = useInvalidate();
@@ -346,7 +351,12 @@ export function HistorialCliente({
       <DialogContent className="flex h-[100dvh] max-w-lg flex-col gap-0 p-0 sm:h-[88vh]">
         <DialogHeader className="border-b px-4 py-3">
           <DialogTitle className="text-base">{soloDeuda ? "Detalle de deuda" : "Historial del cliente"}</DialogTitle>
-          <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="min-w-0 truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+            <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" disabled={!cliente} onClick={() => setEditarCli(true)}>
+              <Pencil className="h-3 w-3" /> Editar cliente
+            </Button>
+          </div>
           {rutaNombre && <p className="text-xs text-muted-foreground">{rutaNombre}</p>}
         </DialogHeader>
 
@@ -639,6 +649,12 @@ export function HistorialCliente({
       </AlertDialog>
       <EditarCreditoDialog credito={credEdit?.c ?? null} modo={credEdit?.modo ?? "editar"} onClose={() => setCredEdit(null)}
         onDone={() => invalidate(["creditos-cliente", "creditos-cliente-detalle", "creditos-pendientes", "creditos-ruta", "saldos-map", "resumen-dia"])} />
+      <EditarClienteDialog
+        open={editarCli}
+        clienteId={cliente?.id ?? null}
+        onClose={() => setEditarCli(false)}
+        onSaved={(d) => setEditadoCli(d)}
+      />
     </Dialog>
   );
 }

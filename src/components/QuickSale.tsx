@@ -25,9 +25,10 @@ import { PagoCampos, pagoVacio, errorPago, useMedioPredeterminado, useGuardarCom
 import { AbonoEnVenta, registrarAbonosVisita } from "@/components/AbonoEnVenta";
 import { FichaClienteVenta } from "@/components/FichaClienteVenta";
 import { AbonarCreditosVenta } from "@/components/AbonarCreditosVenta";
+import { EditarClienteDialog } from "@/components/EditarClienteDialog";
 
 export function QuickSale({
-  cliente,
+  cliente: clienteProp,
   open,
   onClose,
   onDone,
@@ -38,6 +39,10 @@ export function QuickSale({
   onDone: () => void;
 }) {
   const { user, isAdmin } = useAuth();
+  const [editarOpen, setEditarOpen] = useState(false);
+  const [datosEditados, setDatosEditados] = useState<{ id: string; nombre: string } | null>(null);
+  // nombre actualizado al editar el cliente desde la venta (se ve al instante, sin salir)
+  const cliente = clienteProp && datosEditados?.id === clienteProp.id ? { ...clienteProp, nombre: datosEditados.nombre } : clienteProp;
   const { data: cargas } = useCargasCamion();
   const { data: pendientes = [] } = usePendientesCamion();
   const disponibles = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (c.vendedor_id === user?.id || isAdmin));
@@ -152,7 +157,7 @@ export function QuickSale({
     avisoLectura(true);
     add(p as any, 1);
   }
-  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio && !fichaOpen && !abonarOpen, porCodigo);
+  useLectorPistola(open && !!carga && !confirmOpen && !editPrecio && !fichaOpen && !abonarOpen && !editarOpen, porCodigo);
 
   function repeatLast() {
     if (!carga) return toast.error(sinCamion);
@@ -304,7 +309,12 @@ export function QuickSale({
         <DialogHeader className="flex-row items-center justify-between space-y-0 border-b px-4 py-3">
           <div className="min-w-0">
             <DialogTitle className="truncate text-base">Venta rápida</DialogTitle>
-            <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+              <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" disabled={!cliente} aria-label="Editar cliente" title="Editar cliente" onClick={() => setEditarOpen(true)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </div>
             <p className="truncate text-xs text-primary">{listaNombre}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -441,7 +451,12 @@ export function QuickSale({
       <DialogContent className="flex max-h-[90dvh] max-w-md flex-col gap-0 p-0">
         <DialogHeader className="border-b px-4 py-3">
           <DialogTitle className="text-base">Confirmar venta</DialogTitle>
-          <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+          <div className="flex min-w-0 items-center gap-1">
+            <p className="truncate text-xs text-muted-foreground">{cliente?.nombre}</p>
+            <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" disabled={!cliente} aria-label="Editar cliente" title="Editar cliente" onClick={() => setEditarOpen(true)}>
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-4">
@@ -586,6 +601,14 @@ export function QuickSale({
       clienteId={cliente?.id ?? ""}
       clienteNombre={cliente?.nombre ?? ""}
       creditos={creditosRuta}
+      onEditarCliente={() => setEditarOpen(true)}
+    />
+
+    <EditarClienteDialog
+      open={editarOpen}
+      clienteId={cliente?.id ?? null}
+      onClose={() => setEditarOpen(false)}
+      onSaved={(d) => setDatosEditados(d)}
     />
 
     <Tiquete data={tiquete} open={!!tiquete} onClose={() => setTiquete(null)} />

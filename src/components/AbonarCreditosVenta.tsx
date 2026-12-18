@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { HandCoins } from "lucide-react";
+import { HandCoins, Pencil } from "lucide-react";
 import { PagoCampos, pagoVacio, errorPago, useMedioPredeterminado, useGuardarComprobante, type PagoDatos } from "@/components/PagoCampos";
 
 type CreditoAbonable = { id: string; fecha: string; fecha_limite?: string | null; saldo: number | string };
@@ -19,12 +19,14 @@ export function AbonarCreditosVenta({
   clienteId,
   clienteNombre,
   creditos,
+  onEditarCliente,
 }: {
   open: boolean;
   onClose: () => void;
   clienteId: string;
   clienteNombre: string;
   creditos: CreditoAbonable[];
+  onEditarCliente?: () => void;
 }) {
   const { user } = useAuth();
   const invalidar = useInvalidate();
@@ -115,6 +117,11 @@ export function AbonarCreditosVenta({
           <DialogDescription className="break-words text-xs text-muted-foreground">
             {clienteNombre} · Saldo pendiente {formatCRC(saldoTotal)}
           </DialogDescription>
+          {onEditarCliente && (
+            <Button type="button" variant="outline" size="sm" className="mt-2 h-8 gap-1.5" onClick={onEditarCliente}>
+              <Pencil className="h-3.5 w-3.5" /> Editar cliente
+            </Button>
+          )}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">

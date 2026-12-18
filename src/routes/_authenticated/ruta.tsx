@@ -1,6 +1,7 @@
 import { desglosarMedio } from "@/lib/pago-mixto";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRutas, useClientes, useInvalidate, guardarOrdenRuta } from "@/lib/data";
@@ -265,7 +266,7 @@ export function RutaPage() {
   }, [clientes, rutaId, aprendido]);
 
   const filtered = useMemo(
-    () => ordenados.filter((c) => c.nombre.toLowerCase().includes(search.toLowerCase())),
+    () => ordenados.filter((c) => normalizarTexto(c.nombre).includes(normalizarTexto(search))),
     [ordenados, search],
   );
 

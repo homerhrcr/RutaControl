@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductos, useRutas } from "@/lib/data";
@@ -27,7 +28,7 @@ export function ListasPrecios() {
   const lista = listas.find((l) => l.id === seleccion) ?? listas[0];
   const rutasDe = (id: string) => rutas.filter((r) => r.lista_precio_id === id).map((r) => r.nombre);
   const cantidadDe = (id: string) => (precios ?? []).filter((p) => p.lista_id === id).length;
-  const filtrados = productos.filter((p) => `${p.nombre} ${p.codigo}`.toLowerCase().includes(search.toLowerCase()));
+  const filtrados = productos.filter((p) => normalizarTexto(`${p.nombre} ${p.codigo}`).includes(normalizarTexto(search)));
 
   function abrir(modo: "crear" | "editar" | "duplicar") {
     setForm(modo === "crear" || !lista ? { nombre: "", descripcion: "", activo: true, fecha_inicio: "", fecha_fin: "" }

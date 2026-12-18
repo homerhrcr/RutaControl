@@ -1,5 +1,6 @@
 import { OpcionSelect } from "@/components/OpcionSelect";
 import { createFileRoute } from "@tanstack/react-router";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductos, useInvalidate } from "@/lib/data";
@@ -75,8 +76,8 @@ export function ProductosPage() {
     () =>
       (productos ?? []).filter((p) => {
         const matchSearch =
-          p.nombre.toLowerCase().includes(search.toLowerCase()) ||
-          p.codigo.toLowerCase().includes(search.toLowerCase()) ||
+          normalizarTexto(p.nombre).includes(normalizarTexto(search)) ||
+          normalizarTexto(p.codigo).includes(normalizarTexto(search)) ||
           (p.codigo_barras ?? "").includes(search.trim());
         const matchBajo = !soloBajos || Number(p.existencia) <= Number(p.existencia_minima);
         return matchSearch && matchBajo;

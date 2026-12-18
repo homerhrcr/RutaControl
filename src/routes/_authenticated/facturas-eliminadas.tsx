@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { formatCRC } from "@/lib/format";
@@ -39,8 +40,8 @@ function FacturasEliminadas() {
     },
   });
   if (!isAdmin) return <div className="p-4 text-sm text-muted-foreground">Solo administradores.</div>;
-  const t = q.trim().toLowerCase();
-  const lista = data.filter((f: any) => !t || [f.cliente_nombre, f.ruta_nombre, f.motivo, f.eliminada_por_nombre].some((x) => (x ?? "").toLowerCase().includes(t)));
+  const t = normalizarTexto(q);
+  const lista = data.filter((f: any) => !t || [f.cliente_nombre, f.ruta_nombre, f.motivo, f.eliminada_por_nombre].some((x) => normalizarTexto(x).includes(t)));
   return (
     <div>
       <PageHeader title="Facturas eliminadas" subtitle="Histórico con motivo y responsable" />

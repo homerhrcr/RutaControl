@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { registrarVenta, type CartItem, useVentasCliente, useCliente } from "@/lib/data";
 import { useProductosCliente } from "@/lib/listas-precios";
 import { EditarPrecioDialog } from "@/components/EditarPrecioDialog";
@@ -144,7 +145,7 @@ export function QuickSale({
 
   const list = useMemo(() => {
     const arr = (productos ?? []).filter((p) =>
-      p.nombre.toLowerCase().includes(search.toLowerCase()),
+      normalizarTexto(p.nombre).includes(normalizarTexto(search)),
     );
     return ordenarSegunCatalogo(arr, productos ?? [], (p) => p.id);
   }, [productos, search]);

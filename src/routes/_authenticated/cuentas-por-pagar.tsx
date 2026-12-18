@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
@@ -97,9 +98,9 @@ function CuentasPorPagarPage() {
     pagadoMes: cuentas.flatMap((c) => c.pagos_cuentas_por_pagar ?? []).filter((p) => p.fecha.startsWith(mes)).reduce((s, p) => s + Number(p.monto), 0),
   }), [cuentas, pendientes, mes]);
 
-  const q = buscar.trim().toLowerCase();
+  const q = normalizarTexto(buscar);
   const lista = (tab === "pendientes" ? pendientes : historico).filter(
-    (c) => !q || c.proveedor.toLowerCase().includes(q) || c.producto.toLowerCase().includes(q) || (c.numero_factura ?? "").toLowerCase().includes(q),
+    (c) => !q || normalizarTexto(c.proveedor).includes(q) || normalizarTexto(c.producto).includes(q) || normalizarTexto(c.numero_factura).includes(q),
   );
 
   return (

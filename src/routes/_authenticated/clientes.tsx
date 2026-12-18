@@ -1,6 +1,7 @@
 import { PreciosEspecialesCliente } from "@/components/PreciosEspecialesCliente";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { normalizarTexto } from "@/lib/texto-busqueda";
 import { supabase } from "@/integrations/supabase/client";
 import { OpcionSelect } from "@/components/OpcionSelect";
 import { useClientes, useRutas, useInvalidate, eliminarCliente } from "@/lib/data";
@@ -114,7 +115,7 @@ function ClientesPage() {
 
 
   const filtered = useMemo(
-    () => (clientes ?? []).filter((c) => c.nombre.toLowerCase().includes(search.toLowerCase())),
+    () => (clientes ?? []).filter((c) => normalizarTexto(c.nombre).includes(normalizarTexto(search))),
     [clientes, search],
   );
 

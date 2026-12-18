@@ -27,6 +27,8 @@ import { FichaClienteVenta } from "@/components/FichaClienteVenta";
 import { AbonarCreditosVenta } from "@/components/AbonarCreditosVenta";
 import { EditarClienteDialog } from "@/components/EditarClienteDialog";
 
+const claveBorrador = (clienteId: string) => `lr_borrador_venta_${clienteId}`;
+
 export function QuickSale({
   cliente: clienteProp,
   open,
@@ -68,6 +70,7 @@ export function QuickSale({
   const [abonoMonto, setAbonoMonto] = useState(0);
   const [fichaOpen, setFichaOpen] = useState(false);
   const [abonarOpen, setAbonarOpen] = useState(false);
+  const [salirOpen, setSalirOpen] = useState(false);
   const medioDefecto = useMedioPredeterminado();
   const guardarComprobante = useGuardarComprobante();
   const { data: creditosCliente = [] } = useCreditosCliente(cliente?.id);
@@ -79,10 +82,46 @@ export function QuickSale({
     setDescuento(0);
     setSearch("");
     setConfirmOpen(false);
+    setSalirOpen(false);
     setMetodoSel("contado");
     setPago(pagoVacio);
     setAbonoMonto(0);
+    // Recupera la venta guardada como borrador para este cliente, si existe
+    if (cliente?.id) {
+      try {
+        const raw = localStorage.getItem(claveBorrador(cliente.id));
+        if (raw) {
+          const b = JSON.parse(raw) as { cart: Record<string, CartItem>; descuento: number };
+          if (b?.cart && Object.keys(b.cart).length) {
+            setCart(b.cart);
+            setDescuento(Number(b.descuento) || 0);
+            toast.info("Se recuperó la venta que dejaste guardada");
+          }
+        }
+      } catch { /* borrador inválido */ }
+    }
   }, [cliente?.id]);
+
+  /** Si hay productos en la venta, pide confirmar antes de salir. */
+  function pedirSalir() {
+    if (busy) return;
+    if (Object.keys(cart).length > 0) setSalirOpen(true);
+    else onClose();
+  }
+  function guardarBorrador() {
+    if (cliente?.id) {
+      try { localStorage.setItem(claveBorrador(cliente.id), JSON.stringify({ cart, descuento })); } catch { /* sin espacio */ }
+    }
+    setSalirOpen(false);
+    toast.success("Venta guardada; la recuperas al volver a abrir este cliente");
+    onClose();
+  }
+  function descartarBorrador() {
+    if (cliente?.id) localStorage.removeItem(claveBorrador(cliente.id));
+    setSalirOpen(false);
+    reset();
+    onClose();
+  }
 
   // Recalcula los precios del carrito si cambian cliente, ruta o condiciones; avisa si cambia el importe.
   useEffect(() => {
@@ -186,6 +225,7 @@ export function QuickSale({
   }
 
   function reset() {
+    if (cliente?.id) localStorage.removeItem(claveBorrador(cliente.id));
     setCart({});
     setDescuento(0);
     setSearch("");
@@ -304,7 +344,7 @@ export function QuickSale({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && pedirSalir()}>
       <DialogContent className="flex h-[100dvh] max-w-lg flex-col gap-0 p-0 sm:h-[92vh]">
         <DialogHeader className="flex-row items-center justify-between space-y-0 border-b px-4 py-3">
           <div className="min-w-0">
@@ -324,7 +364,7 @@ export function QuickSale({
             <Button variant="outline" size="sm" className="gap-1.5" disabled={!cliente} onClick={() => setAbonarOpen(true)}>
               <HandCoins className="h-4 w-4" /> Abonar
             </Button>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={pedirSalir}>
               <X className="h-5 w-5" />
             </Button>
           </div>
@@ -552,6 +592,18 @@ export function QuickSale({
           >
             Enviar venta
           </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={salirOpen} onOpenChange={setSalirOpen}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle className="text-base">¿Salir de la venta?</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">Tienes productos agregados ({items.length}). Elige qué hacer con esta venta.</p>
+        <div className="flex flex-col gap-2">
+          <Button onClick={guardarBorrador}>Guardar y salir</Button>
+          <Button variant="destructive" onClick={descartarBorrador}>Descartar cambios</Button>
+          <Button variant="outline" onClick={() => setSalirOpen(false)}>Cancelar, seguir vendiendo</Button>
         </div>
       </DialogContent>
     </Dialog>

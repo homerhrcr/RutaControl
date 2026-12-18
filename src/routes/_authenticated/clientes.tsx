@@ -30,7 +30,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Plus, Search, MapPin, Phone, MessageCircle, History, Trash2 } from "lucide-react";
+import { Plus, Search, MapPin, Phone, MessageCircle, History, Trash2, ShoppingCart } from "lucide-react";
+import { VenderClienteDialog } from "@/components/VenderClienteDialog";
 import { HistorialCliente } from "@/components/HistorialCliente";
 import { SaldoHistoricoDialog } from "@/components/SaldoHistoricoDialog";
 import { ClienteUbicacion } from "@/components/ClienteUbicacion";
@@ -88,6 +89,7 @@ function ClientesPage() {
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [histCliente, setHistCliente] = useState<{ id: string; nombre: string } | null>(null);
+  const [venderCliente, setVenderCliente] = useState<{ id: string; nombre: string } | null>(null);
   const busqueda = Route.useSearch();
   const navegar = Route.useNavigate();
   const [ventaAbrir, setVentaAbrir] = useState<string | undefined>();
@@ -223,6 +225,13 @@ function ClientesPage() {
                     ))}
                   </p>
                 </button>
+                <button
+                  onClick={() => setVenderCliente({ id: c.id, nombre: c.nombre })}
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground"
+                  title="Vender a este cliente"
+                >
+                  <ShoppingCart className="h-3.5 w-3.5" /> Vender
+                </button>
                 <div className="flex shrink-0 items-center gap-1 [&_button]:h-7 [&_button]:w-7 [&_a]:h-7 [&_a]:w-7">
                   <button
                     onClick={() => setHistCliente({ id: c.id, nombre: c.nombre })}
@@ -259,6 +268,8 @@ function ClientesPage() {
         </div>
         {filtered.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Sin clientes.</p>}
       </div>
+
+      <VenderClienteDialog cliente={venderCliente} open={!!venderCliente} onOpenChange={(o) => { if (!o) setVenderCliente(null); }} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">

@@ -46,6 +46,8 @@ import {
   CheckCircle2,
   Package,
   X,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/ruta")({
@@ -84,6 +86,8 @@ export function RutaPage() {
   const [vista, setVista] = useState<"lista" | "mapa">("lista");
   const [orderList, setOrderList] = useState<any[] | null>(null);
   const [saving, setSaving] = useState(false);
+  // secciones abiertas de la lista: pendientes siempre visibles, las ya atendidas se despliegan al tocarlas
+  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({ pendientes: true, ventas: false, visitas: false });
   const invalidate = useInvalidate();
   const { isAdmin } = useAuth();
   const online = useOnline();
@@ -169,7 +173,9 @@ export function RutaPage() {
         .sort((a, b) => new Date(a.fecha as string).getTime() - new Date(b.fecha as string).getTime())
         .map((v) => v.cliente_id as string)
         .filter((id, i, arr) => arr.indexOf(id) === i);
-      return { ids, lastId, orden };
+      const ventaIds = Array.from(new Set((ventas ?? []).map((v) => v.cliente_id).filter(Boolean) as string[]));
+      const abonoIds = Array.from(new Set((abonos ?? []).map((a) => a.cliente_id).filter(Boolean) as string[]));
+      return { ids, lastId, orden, ventaIds, abonoIds };
     },
   });
 
@@ -259,6 +265,19 @@ export function RutaPage() {
     return pendiente?.id ?? "";
   }, [ordenados, visitadosSet, rutaId]);
 
+  // clientes con venta hoy (van a "Ventas ya realizadas"); los que solo tuvieron abono van a "Visitas ya realizadas"
+  const ventasSet = new Set<string>(Array.isArray(visitadosHoy?.ventaIds) ? visitadosHoy!.ventaIds : []);
+  // posición real en la ruta (se mantiene dentro de cada sección)
+  const posicionDe = new globalThis.Map<string, number>(ordenados.map((c, i) => [c.id as string, i + 1] as [string, number]));
+  const pendientes = filtered.filter((c) => !visitadosSet.has(c.id));
+  const conVenta = filtered.filter((c) => ventasSet.has(c.id));
+  const soloVisita = filtered.filter((c) => visitadosSet.has(c.id) && !ventasSet.has(c.id));
+  const secciones = [
+    { key: "pendientes", titulo: "Pendientes por visitar", lista: pendientes },
+    { key: "ventas", titulo: "Ventas ya realizadas", lista: conVenta },
+    { key: "visitas", titulo: "Visitas ya realizadas", lista: soloVisita },
+  ];
+
   function onSaleDone() {
     invalidate(["saldos-map", "resumen-dia", "visitados-hoy", "ventas-cliente", "creditos-pendientes", "cargas_camion", "ventas-camion", "productos"]);
   }
@@ -272,8 +291,15 @@ export function RutaPage() {
     setOrdenMode(true);
   }
 
+  // el arrastre solo reordena los pendientes; los ya atendidos conservan su lugar
   function moveItem(id: string, posicion: number) {
-    setOrderList((prev) => prev ? moverAPosicion(prev, id, posicion) : prev);
+    setOrderList((prev) => {
+      if (!prev) return prev;
+      const pend = prev.filter((c) => !visitadosSet.has(c.id));
+      const movidos = moverAPosicion(pend, id, posicion);
+      let k = 0;
+      return prev.map((c) => (visitadosSet.has(c.id) ? c : movidos[k++]));
+    });
   }
 
   async function saveOrden() {
@@ -436,13 +462,27 @@ export function RutaPage() {
 
         {/* modo ordenar */}
         {vista === "lista" && ordenMode && orderList && (
-          <OrdenRuta clientes={orderList} disabled={saving} onMove={moveItem} />
+          <OrdenRuta clientes={orderList.filter((c) => !visitadosSet.has(c.id))} disabled={saving} onMove={moveItem} />
         )}
 
         {!ordenMode && vista === "lista" && (
-          <div className="grid gap-1.5 md:grid-cols-2">
-            {filtered.map((c, idx) => {
-              const saldo = saldos?.[c.id] ?? 0;
+          <div className="space-y-3">
+            {secciones.map((s) => (
+              <div key={s.key} className="space-y-1.5">
+                <button
+                  type="button"
+                  aria-expanded={!!abiertas[s.key]}
+                  onClick={() => setAbiertas((p) => ({ ...p, [s.key]: !p[s.key] }))}
+                  className="flex w-full items-center justify-between rounded-md px-1 py-1 text-left text-sm font-bold"
+                >
+                  <span>{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></span>
+                  {abiertas[s.key] ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                </button>
+                {abiertas[s.key] && (
+              <div className="grid gap-1.5 md:grid-cols-2">
+                {s.lista.map((c) => {
+                  const idx = (posicionDe.get(c.id) ?? 1) - 1;
+                  const saldo = saldos?.[c.id] ?? 0;
               const visitado = visitadosSet.has(c.id);
               const esSiguiente = c.id === siguienteId;
               const rutasDe = Array.from(
@@ -530,9 +570,13 @@ export function RutaPage() {
                   </div>
                 </Card>
               );
-            })}
+                })}
+              </div>
+                )}
+              </div>
+            ))}
             {filtered.length === 0 && (
-              <p className="col-span-full py-10 text-center text-sm text-muted-foreground">No hay clientes en esta ruta.</p>
+              <p className="py-10 text-center text-sm text-muted-foreground">No hay clientes en esta ruta.</p>
             )}
           </div>
         )}

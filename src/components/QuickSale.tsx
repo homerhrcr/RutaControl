@@ -582,7 +582,7 @@ export function QuickSale({
 
     <AbonarCreditosVenta
       open={abonarOpen && !!cliente}
-      onClose={() => setAbonarOpen(false)}
+      onClose={() => { setAbonarOpen(false); onDone(); }}
       clienteId={cliente?.id ?? ""}
       clienteNombre={cliente?.nombre ?? ""}
       creditos={creditosRuta}

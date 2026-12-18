@@ -176,6 +176,11 @@ export function HistorialCliente({
     </div>
   );
 
+  // Venta de otro día (no es de la ruta de hoy): no regresa al camión de hoy y exige justificación
+  const ventaBorrar = borrar?.tipo === "venta" ? (ventas ?? []).find((x: any) => x.id === borrar.id) : undefined;
+  const fechaDia = (f: string) => new Date(f).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
+  const fueraDeHoy = !!ventaBorrar?.fecha && fechaDia(ventaBorrar.fecha) !== fechaDia(new Date().toISOString());
+
   async function confirmarBorrar() {
     if (!borrar) return;
     if (borrar.tipo === "venta" && !motivoBorrar.trim()) { toast.error("Escriba el motivo de la eliminación"); return; }
@@ -625,13 +630,15 @@ export function HistorialCliente({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {borrar?.tipo === "venta"
-                ? "Las unidades vuelven al inventario y la factura deja de contar en ventas, costos, utilidades y créditos. Quedará en el histórico de facturas eliminadas."
+                ? fueraDeHoy
+                  ? "Esta venta es de otra ruta o de otro día, así que no regresa al camión de hoy. Escriba la justificación; quedará anotada en el histórico de facturas eliminadas y en auditoría."
+                  : "Las unidades vuelven al camión de la ruta de hoy y la factura deja de contar en ventas, costos, utilidades y créditos. Quedará en el histórico de facturas eliminadas."
                 : "Se eliminará el abono y se restaurará el saldo del crédito. Esta acción no se puede deshacer."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {borrar?.tipo === "venta" && (
             <div className="space-y-1">
-              <label className="text-sm font-medium" htmlFor="motivo-borrar">Motivo de la eliminación *</label>
+              <label className="text-sm font-medium" htmlFor="motivo-borrar">{fueraDeHoy ? "Justificación (otra ruta o día) *" : "Motivo de la eliminación *"}</label>
               <Input id="motivo-borrar" value={motivoBorrar} onChange={(e) => setMotivoBorrar(e.target.value)} placeholder="Ej.: factura duplicada" />
             </div>
           )}

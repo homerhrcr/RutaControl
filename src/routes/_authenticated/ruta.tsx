@@ -45,8 +45,12 @@ import {
   MapIcon,
   CheckCircle2,
   Package,
+  Banknote,
   X,
 } from "lucide-react";
+
+// Cliente genérico para ventas de contado: se crea una vez por ruta y no aparece en la lista de visitas.
+const CLIENTE_CONTADO = "Cliente contado";
 
 export const Route = createFileRoute("/_authenticated/ruta")({
   head: () => ({
@@ -92,6 +96,7 @@ export function RutaPage() {
   const { data: cargas } = useCargasCamion();
   const { data: pendientesCamion } = usePendientesCamion();
   const [dispoOpen, setDispoOpen] = useState(false);
+  const [contadoBusy, setContadoBusy] = useState(false);
   // Solo rutas con camión cargado y en curso; finalizadas o cerradas desaparecen.
   const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || c.vendedor_id === user?.id));
   const rutasActivas = (rutas ?? []).filter((r) => cargasEnRuta.some((c) => c.ruta_id === r.id));
@@ -253,7 +258,7 @@ export function RutaPage() {
 
   // lista ordenada por orden de entrega (cuando hay ruta) o por nombre
   const ordenados = useMemo(() => {
-    const arr = [...(clientes ?? [])];
+    const arr = (clientes ?? []).filter((c) => c.nombre !== CLIENTE_CONTADO);
     if (rutaId !== "all") arr.sort((a, b) => ordenDe(a) - ordenDe(b));
     return arr;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -286,6 +291,42 @@ export function RutaPage() {
 
   function onSaleDone() {
     invalidate(["saldos-map", "resumen-dia", "visitados-hoy", "ventas-cliente", "creditos-pendientes", "cargas_camion", "ventas-camion", "productos"]);
+  }
+
+  // Abre la venta rápida directamente con el cliente contado de la ruta (lo crea la primera vez).
+  async function abrirVentaContado() {
+    if (contadoBusy) return;
+    if (rutaId === "all") return toast.error("Seleccione una ruta para vender de contado");
+    if (!misCargas.length) return toast.error("No hay camión en ruta cargado para esta ruta");
+    setContadoBusy(true);
+    try {
+      const { data: existente, error: errBusca } = await supabase
+        .from("clientes")
+        .select("id, nombre, ruta_id")
+        .eq("nombre", CLIENTE_CONTADO)
+        .eq("ruta_id", rutaId)
+        .limit(1)
+        .maybeSingle();
+      if (errBusca) throw errBusca;
+      let cliente = existente;
+      if (!cliente) {
+        const { data: nuevo, error: errNuevo } = await supabase
+          .from("clientes")
+          .insert({ nombre: CLIENTE_CONTADO, ruta_id: rutaId, activo: true })
+          .select("id, nombre, ruta_id")
+          .single();
+        if (errNuevo || !nuevo) throw errNuevo ?? new Error("No se pudo crear el cliente contado");
+        const { error: errRel } = await supabase.from("cliente_rutas").insert({ cliente_id: nuevo.id, ruta_id: rutaId });
+        if (errRel) throw errRel;
+        cliente = nuevo;
+        await queryClient.invalidateQueries({ queryKey: ["clientes"] });
+      }
+      setSaleClient({ id: cliente.id, nombre: cliente.nombre, ruta_id: rutaId });
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudo abrir la venta de contado");
+    } finally {
+      setContadoBusy(false);
+    }
   }
 
   function onAbonoDone() {
@@ -440,6 +481,11 @@ export function RutaPage() {
             {!ordenMode && misCargas.length > 0 && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDispoOpen(true)}>
                 <Package className="h-4 w-4" /> Disponibilidad de productos
+              </Button>
+            )}
+            {!ordenMode && rutaId !== "all" && misCargas.length > 0 && (
+              <Button variant="secondary" size="sm" className="gap-1.5" disabled={contadoBusy} onClick={abrirVentaContado}>
+                <Banknote className="h-4 w-4" /> Cliente contado
               </Button>
             )}
           </div>

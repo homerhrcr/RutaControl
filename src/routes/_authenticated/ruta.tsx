@@ -46,8 +46,6 @@ import {
   CheckCircle2,
   Package,
   X,
-  ChevronDown,
-  ChevronRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/ruta")({
@@ -467,18 +465,26 @@ export function RutaPage() {
 
         {!ordenMode && vista === "lista" && (
           <div className="space-y-3">
-            {secciones.map((s) => (
-              <div key={s.key} className="space-y-1.5">
+            <div className="grid grid-cols-3 gap-2">
+              {secciones.map((s) => (
                 <button
+                  key={s.key}
                   type="button"
                   aria-expanded={!!abiertas[s.key]}
                   onClick={() => setAbiertas((p) => ({ ...p, [s.key]: !p[s.key] }))}
-                  className="flex w-full items-center justify-between rounded-md px-1 py-1 text-left text-sm font-bold"
+                  className={cn(
+                    "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-2 text-center text-xs font-bold leading-tight",
+                    abiertas[s.key] ? "border-primary bg-primary/10 text-primary" : "bg-card",
+                  )}
                 >
-                  <span>{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></span>
-                  {abiertas[s.key] ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                  <span className="line-clamp-2">{s.titulo}</span>
+                  <span className="font-normal text-muted-foreground">({s.lista.length})</span>
                 </button>
-                {abiertas[s.key] && (
+              ))}
+            </div>
+            {secciones.filter((s) => abiertas[s.key]).map((s) => (
+              <div key={s.key} className="space-y-1.5">
+                <p className="text-sm font-bold">{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></p>
               <div className="grid gap-1.5 md:grid-cols-2">
                 {s.lista.map((c) => {
                   const idx = (posicionDe.get(c.id) ?? 1) - 1;
@@ -572,7 +578,6 @@ export function RutaPage() {
               );
                 })}
               </div>
-                )}
               </div>
             ))}
             {filtered.length === 0 && (

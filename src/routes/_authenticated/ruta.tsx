@@ -89,8 +89,6 @@ export function RutaPage() {
   const [vista, setVista] = useState<"lista" | "mapa">("lista");
   const [orderList, setOrderList] = useState<any[] | null>(null);
   const [saving, setSaving] = useState(false);
-  // secciones abiertas de la lista: pendientes siempre visibles, las ya atendidas se despliegan al tocarlas
-  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({ pendientes: true, ventas: false, visitas: false });
   const invalidate = useInvalidate();
   const { isAdmin } = useAuth();
   const online = useOnline();
@@ -406,7 +404,7 @@ export function RutaPage() {
 
       <div className="space-y-4 p-4 md:p-6">
         {/* bloque fijo: ficha, indicadores, buscador y botones de secciones */}
-        <div className="sticky top-0 z-20 -mx-4 space-y-4 bg-background px-4 pb-3 pt-4 shadow-md md:-mx-6 md:px-6 md:pt-6 max-md:max-h-[60dvh] max-md:overflow-y-auto">
+        <div className="sticky top-0 z-20 -mx-4 space-y-4 bg-background/85 px-4 pb-3 pt-4 shadow-md backdrop-blur-md md:-mx-6 md:px-6 md:pt-6 max-md:max-h-[60dvh] max-md:overflow-y-auto">
         {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
         {/* resumen */}
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
@@ -520,25 +518,6 @@ export function RutaPage() {
           </div>
         )}
 
-        {!ordenMode && vista === "lista" && (
-            <div className="grid grid-cols-3 gap-2">
-              {secciones.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  aria-expanded={!!abiertas[s.key]}
-                  onClick={() => setAbiertas((p) => ({ [s.key]: !p[s.key] }))}
-                  className={cn(
-                    "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-2 text-center text-xs font-bold leading-tight",
-                    abiertas[s.key] ? "border-primary bg-primary/10 text-primary" : "bg-card",
-                  )}
-                >
-                  <span className="line-clamp-2">{s.titulo}</span>
-                  <span className="font-normal text-muted-foreground">({s.lista.length})</span>
-                </button>
-              ))}
-            </div>
-        )}
         </div>
 
         {/* modo ordenar */}
@@ -548,10 +527,10 @@ export function RutaPage() {
 
         {!ordenMode && vista === "lista" && (
           <div className="space-y-3">
-            {secciones.filter((s) => abiertas[s.key]).map((s) => (
+            {secciones.map((s) => (
               <div key={s.key} className="space-y-1.5">
                 <p className="text-sm font-bold">{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></p>
-              <div className="grid gap-1.5 md:grid-cols-2">
+              <div className="grid gap-1.5">
                 {s.lista.map((c) => {
                   const idx = (posicionDe.get(c.id) ?? 1) - 1;
                   const saldo = saldos?.[c.id] ?? 0;

@@ -294,10 +294,12 @@ export function RutaPage() {
   const conVenta = filtered.filter((c) => ventasSet.has(c.id));
   const soloVisita = filtered.filter((c) => visitadosSet.has(c.id) && !ventasSet.has(c.id));
   const secciones = [
-    { key: "pendientes", titulo: "Pendientes por visitar", lista: pendientes },
-    { key: "ventas", titulo: "Ventas ya realizadas", lista: conVenta },
-    { key: "visitas", titulo: "Visitas ya realizadas", lista: soloVisita },
+    { key: "pendientes", lista: pendientes },
+    { key: "ventas", lista: conVenta },
+    { key: "visitas", lista: soloVisita },
   ];
+  // una sola lista: todos los clientes o solo los del estado elegido en la barra de filtro
+  const listaVisible = filtro === "todas" ? filtered : (secciones.find((s) => s.key === filtro)?.lista ?? filtered);
 
   function onSaleDone() {
     invalidate(["saldos-map", "resumen-dia", "visitados-hoy", "ventas-cliente", "creditos-pendientes", "cargas_camion", "ventas-camion", "productos"]);
@@ -557,11 +559,9 @@ export function RutaPage() {
 
         {!ordenMode && vista === "lista" && (
           <div className="space-y-3">
-            {secciones.filter((s) => filtro === "todas" || s.key === filtro).map((s) => (
-              <div key={s.key} className="space-y-1.5">
-                <p className="text-sm font-bold">{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></p>
+            <div className="space-y-1.5">
               <div className="grid gap-1.5">
-                {s.lista.map((c) => {
+                {listaVisible.map((c) => {
                   const idx = (posicionDe.get(c.id) ?? 1) - 1;
                   const saldo = saldos?.[c.id] ?? 0;
               const visitado = visitadosSet.has(c.id);
@@ -653,9 +653,8 @@ export function RutaPage() {
               );
                 })}
               </div>
-              </div>
-            ))}
-            {filtered.length === 0 && (
+            </div>
+            {listaVisible.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">No hay clientes en esta ruta.</p>
             )}
           </div>

@@ -60,7 +60,7 @@ type FiltroEstado = "todas" | "pendientes" | "ventas";
 const FILTROS: { key: FiltroEstado; label: string; icon: typeof List }[] = [
   { key: "todas", label: "Todas", icon: List },
   { key: "pendientes", label: "Pendientes por visitar", icon: Clock },
-  { key: "ventas", label: "Ventas ya realizadas", icon: ShoppingBag },
+  { key: "ventas", label: "Ya visitados", icon: ShoppingBag },
 ];
 
 export const Route = createFileRoute("/_authenticated/ruta")({
@@ -301,7 +301,7 @@ export function RutaPage() {
     return pendiente?.id ?? "";
   }, [ordenados, visitadosSet, rutaId]);
 
-  // clientes con venta hoy (van a "Ventas ya realizadas")
+  // clientes con venta hoy (van a "Ya visitados")
   const ventasSet = new Set<string>(Array.isArray(visitadosHoy?.ventaIds) ? visitadosHoy!.ventaIds : []);
   // posición real en la ruta (se mantiene dentro de cada sección)
   const posicionDe = new globalThis.Map<string, number>(ordenados.map((c, i) => [c.id as string, i + 1] as [string, number]));

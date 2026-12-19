@@ -545,7 +545,7 @@ export function RutaPage() {
               </Button>
             )}
             {!ordenMode && rutaId !== "all" && misCargas.length > 0 && (
-              <Button variant="secondary" size="sm" className="gap-1.5" disabled={contadoBusy} onClick={abrirVentaContado}>
+              <Button size="sm" className="gap-1.5 animate-pulse bg-[hsl(28_95%_55%)] text-white hover:bg-[hsl(28_95%_48%)]" disabled={contadoBusy} onClick={abrirVentaContado}>
                 <Banknote className="h-4 w-4" /> Cliente contado
               </Button>
             )}

@@ -43,6 +43,8 @@ import {
   Check,
   Navigation,
   List,
+  ChevronDown,
+  ChevronUp,
   MapIcon,
   CheckCircle2,
   Package,
@@ -106,6 +108,18 @@ export function RutaPage() {
   const { data: pendientesCamion } = usePendientesCamion();
   const [dispoOpen, setDispoOpen] = useState(false);
   const [contadoBusy, setContadoBusy] = useState(false);
+  const [fichaAbierta, setFichaAbierta] = useState(false);
+  useEffect(() => {
+    let ultimo = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y <= 8) setFichaAbierta(true);
+      else if (y > ultimo + 4) setFichaAbierta(false);
+      ultimo = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   // Solo rutas con camión cargado y en curso; finalizadas o cerradas desaparecen.
   const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || c.vendedor_id === user?.id));
   const rutasActivas = (rutas ?? []).filter((r) => cargasEnRuta.some((c) => c.ruta_id === r.id));
@@ -418,8 +432,39 @@ export function RutaPage() {
       <PageHeader title="Iniciar Ruta" subtitle={today ? `Hoy: ${today}` : `Vendedor: ${nombre}`} />
 
       <div className="space-y-4 p-4 md:p-6">
-        {/* bloque fijo: ficha, indicadores, buscador y botones de secciones */}
-        <div className="sticky top-0 z-20 -mx-4 space-y-4 bg-background/85 px-4 pb-3 pt-4 shadow-md backdrop-blur-md md:-mx-6 md:px-6 md:pt-6 max-md:max-h-[60dvh] max-md:overflow-y-auto">
+        {/* bloque fijo: barra compacta con buscador; la ficha completa se despliega encima de la lista */}
+        <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 pb-2 pt-3 shadow-md backdrop-blur-md md:-mx-6 md:px-6 md:pt-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={fichaAbierta ? "Ocultar ficha" : "Mostrar ficha"}
+            aria-expanded={fichaAbierta}
+            onClick={() => setFichaAbierta((v) => !v)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md border bg-card hover:bg-muted"
+          >
+            {fichaAbierta ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          </button>
+          {vista === "lista" && !ordenMode ? (
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="h-11 pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
+        </div>
+        {fichaAbierta && (
+        <div className="absolute inset-x-0 top-full z-30 max-h-[75dvh] space-y-4 overflow-y-auto overscroll-contain border-b bg-background px-4 pb-4 pt-3 shadow-xl md:px-6">
         {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
         {/* resumen */}
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
@@ -516,23 +561,6 @@ export function RutaPage() {
           </div>
         )}
 
-        {vista === "lista" && !ordenMode && (
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
-            {search && (
-              <button
-                type="button"
-                aria-label="Limpiar búsqueda"
-                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        )}
-
         {/* barra de filtro por estado */}
         {vista === "lista" && !ordenMode && (
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Filtrar clientes por estado">
@@ -551,7 +579,8 @@ export function RutaPage() {
             ))}
           </div>
         )}
-
+        </div>
+        )}
         </div>
 
         {/* modo ordenar */}

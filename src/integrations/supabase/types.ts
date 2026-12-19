@@ -26,6 +26,7 @@ export type Database = {
           monto: number
           organization_id: string
           referencia_pago: string | null
+          ruta_id: string | null
         }
         Insert: {
           cliente_id?: string | null
@@ -38,6 +39,7 @@ export type Database = {
           monto?: number
           organization_id?: string
           referencia_pago?: string | null
+          ruta_id?: string | null
         }
         Update: {
           cliente_id?: string | null
@@ -50,6 +52,7 @@ export type Database = {
           monto?: number
           organization_id?: string
           referencia_pago?: string | null
+          ruta_id?: string | null
         }
         Relationships: [
           {

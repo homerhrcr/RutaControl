@@ -27,13 +27,13 @@ export function AbonoEnVenta({ creditos, monto, onMonto }: { creditos: Credito[]
 
 /** Registra el abono de la visita (en línea o en la cola sin conexión). Devuelve lo aplicado, el saldo que queda y los ids. */
 export async function registrarAbonosVisita(p: {
-  creditos: Credito[]; monto: number; cliente_id: string; cobrador_id: string; medio_pago?: string | null; referencia_pago?: string | null;
+  creditos: Credito[]; monto: number; cliente_id: string; cobrador_id: string; medio_pago?: string | null; referencia_pago?: string | null; ruta_id?: string | null;
 }) {
   const { partes, aplicado } = distribuirAbono(p.creditos, p.monto);
   const ids: string[] = [];
   let offline = false;
   for (const { credito, monto } of partes) {
-    const params = { id: crypto.randomUUID(), credito_id: credito.id, cliente_id: p.cliente_id, monto, cobrador_id: p.cobrador_id, saldoActual: Number(credito.saldo), medio_pago: p.medio_pago, referencia_pago: p.referencia_pago };
+    const params = { id: crypto.randomUUID(), credito_id: credito.id, cliente_id: p.cliente_id, monto, cobrador_id: p.cobrador_id, saldoActual: Number(credito.saldo), medio_pago: p.medio_pago, referencia_pago: p.referencia_pago, ruta_id: p.ruta_id ?? null };
     ids.push(params.id);
     if (!navigator.onLine) { await queueAbono(params); offline = true; continue; }
     try { await registrarAbono(params); } catch { await queueAbono(params); offline = true; }

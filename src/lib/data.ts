@@ -368,6 +368,7 @@ export async function registrarAbono(params: {
   monto: number;
   cobrador_id: string;
   saldoActual: number;
+  ruta_id?: string | null;
 } & PagoInfo) {
   // Idempotencia: no duplicar un abono ya sincronizado
   if (params.id) {
@@ -379,8 +380,13 @@ export async function registrarAbono(params: {
   if (cErr) throw cErr;
   const saldoBase = credActual ? Number(credActual.saldo) : params.saldoActual;
   const abonoId = params.id ?? crypto.randomUUID();
+  // La ruta del abono es la asignada al cliente, no la ruta que se está trabajando
+  const { data: cliRuta, error: crErr } = await supabase.from("clientes").select("ruta_id").eq("id", params.cliente_id).maybeSingle();
+  if (crErr) throw crErr;
+  const rutaAbono = cliRuta?.ruta_id ?? params.ruta_id ?? null;
   const { error: aErr } = await supabase.from("abonos").insert({
     id: abonoId,
+    ruta_id: rutaAbono,
     credito_id: params.credito_id,
     cliente_id: params.cliente_id,
     monto: params.monto,

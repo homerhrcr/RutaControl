@@ -55,9 +55,12 @@ function ResumenRutaPage() {
       let qv = supabase.from("ventas").select("id, fecha, total, cliente_id, metodo_pago, medio_pago");
       qv = cargaIds.length ? qv.in("carga_id", cargaIds) : qv.eq("vendedor_id", user!.id).gte("fecha", desde);
       const cobradores = vendedoresCarga.length ? vendedoresCarga : [user!.id];
+      // solo abonos de la ruta elegida (el abono pertenece a la ruta del cliente)
+      let qa = supabase.from("abonos").select("id, fecha, monto, cliente_id, medio_pago").in("cobrador_id", cobradores).gte("fecha", desde);
+      if (ruta) qa = qa.eq("ruta_id", ruta);
       const [{ data: ventas, error: ev }, { data: abonos, error: ea }] = await Promise.all([
         qv,
-        supabase.from("abonos").select("id, fecha, monto, cliente_id, medio_pago").in("cobrador_id", cobradores).gte("fecha", desde),
+        qa,
       ]);
       if (ev) throw ev;
       if (ea) throw ea;

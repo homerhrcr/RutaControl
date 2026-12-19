@@ -50,6 +50,8 @@ export interface AbonoParams {
   saldoActual: number;
   medio_pago?: string | null;
   referencia_pago?: string | null;
+  /** Ruta asignada al cliente (no la ruta que se está trabajando). */
+  ruta_id?: string | null;
 }
 
 export interface EvidenciaParams {

@@ -28,7 +28,7 @@ export function AbonoDialog({
   creditoIds,
   rutaNombre,
 }: {
-  cliente: { id: string; nombre: string } | null;
+  cliente: { id: string; nombre: string; ruta_id?: string | null } | null;
   open: boolean;
   onClose: () => void;
   onDone: () => void;
@@ -84,6 +84,7 @@ export function AbonoDialog({
           id: crypto.randomUUID(),
           credito_id: c.id,
           cliente_id: cliente.id,
+          ruta_id: cliente.ruta_id ?? null,
           monto: aplicar,
           cobrador_id: user.id,
           saldoActual: Number(c.saldo),

@@ -108,17 +108,6 @@ export function RutaPage() {
   const [dispoOpen, setDispoOpen] = useState(false);
   const [contadoBusy, setContadoBusy] = useState(false);
   const [fichaAbierta, setFichaAbierta] = useState(true);
-  useEffect(() => {
-    let ultimo = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (y <= 8 || y < ultimo - 4) setFichaAbierta(true);
-      else if (y > ultimo + 4) setFichaAbierta(false);
-      ultimo = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   // Solo rutas con camión cargado y en curso; finalizadas o cerradas desaparecen.
   const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || c.vendedor_id === user?.id));
   const rutasActivas = (rutas ?? []).filter((r) => cargasEnRuta.some((c) => c.ruta_id === r.id));

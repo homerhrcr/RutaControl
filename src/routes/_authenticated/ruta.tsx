@@ -56,12 +56,11 @@ import {
 const CLIENTE_CONTADO = "Cliente contado";
 
 // Filtro por estado de los clientes de la ruta (barra fija arriba).
-type FiltroEstado = "todas" | "pendientes" | "ventas" | "visitas";
+type FiltroEstado = "todas" | "pendientes" | "ventas";
 const FILTROS: { key: FiltroEstado; label: string; icon: typeof List }[] = [
   { key: "todas", label: "Todas", icon: List },
   { key: "pendientes", label: "Pendientes por visitar", icon: Clock },
   { key: "ventas", label: "Ventas ya realizadas", icon: ShoppingBag },
-  { key: "visitas", label: "Visitas ya realizadas", icon: CheckCircle2 },
 ];
 
 export const Route = createFileRoute("/_authenticated/ruta")({
@@ -302,17 +301,15 @@ export function RutaPage() {
     return pendiente?.id ?? "";
   }, [ordenados, visitadosSet, rutaId]);
 
-  // clientes con venta hoy (van a "Ventas ya realizadas"); los que solo tuvieron abono van a "Visitas ya realizadas"
+  // clientes con venta hoy (van a "Ventas ya realizadas")
   const ventasSet = new Set<string>(Array.isArray(visitadosHoy?.ventaIds) ? visitadosHoy!.ventaIds : []);
   // posición real en la ruta (se mantiene dentro de cada sección)
   const posicionDe = new globalThis.Map<string, number>(ordenados.map((c, i) => [c.id as string, i + 1] as [string, number]));
   const pendientes = filtered.filter((c) => !visitadosSet.has(c.id));
   const conVenta = filtered.filter((c) => ventasSet.has(c.id));
-  const soloVisita = filtered.filter((c) => visitadosSet.has(c.id) && !ventasSet.has(c.id));
   const secciones = [
     { key: "pendientes", lista: pendientes },
     { key: "ventas", lista: conVenta },
-    { key: "visitas", lista: soloVisita },
   ];
   // una sola lista: todos los clientes o solo los del estado elegido en la barra de filtro
   const listaVisible = filtro === "todas" ? filtered : (secciones.find((s) => s.key === filtro)?.lista ?? filtered);
@@ -566,7 +563,7 @@ export function RutaPage() {
 
         {/* barra de filtro por estado */}
         {vista === "lista" && !ordenMode && (
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Filtrar clientes por estado">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="group" aria-label="Filtrar clientes por estado">
             {FILTROS.map((f) => (
               <Button
                 key={f.key}

@@ -494,24 +494,6 @@ export function RutaPage() {
           >
             {fichaAbierta ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
           </button>
-          {vista === "lista" && !ordenMode ? (
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="h-11 pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                  onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="flex-1" />
-          )}
         </div>
         <div className="mt-2 space-y-2">
         {/* control de orden de entrega (solo en una ruta) */}
@@ -552,12 +534,21 @@ export function RutaPage() {
           </div>
         )}
 
-        {/* siguiente cliente sugerido */}
-        {vista === "lista" && !ordenMode && rutaId !== "all" && siguienteId && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/5 px-2 py-1 text-xs">
-            <Navigation className="h-3 w-3 shrink-0 text-primary" />
-            <span className="shrink-0 font-medium">Siguiente:</span>
-            <span className="truncate font-bold">{ordenados.find((c) => c.id === siguienteId)?.nombre}</span>
+        {/* buscador de clientes */}
+        {vista === "lista" && !ordenMode && (
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="h-11 pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {search && (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         )}
 

@@ -541,7 +541,7 @@ export function RutaPage() {
                 key={f.key}
                 size="sm"
                 variant={filtro === f.key ? "default" : "outline"}
-                className="h-auto min-h-8 gap-1.5 whitespace-normal px-2 py-1.5 text-left text-xs leading-tight"
+                className="h-auto min-h-11 gap-1.5 whitespace-normal px-2 py-1.5 text-left text-xs leading-tight sm:min-h-8"
                 aria-pressed={filtro === f.key}
                 onClick={() => setFiltro(f.key)}
               >
@@ -585,13 +585,13 @@ export function RutaPage() {
                     conPedido.has(c.id) && "pedido-parpadeo border-2",
                   )}
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
                     {rutaId !== "all" && (
                       <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
                         {idx + 1}
                       </span>
                     )}
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-[10rem] flex-1">
                       <p className="flex items-center gap-1 text-sm font-semibold leading-tight">
                         {esSiguiente && <Navigation className="h-3 w-3 shrink-0 text-primary" />}
                         <span className="truncate">{c.nombre}</span>
@@ -618,33 +618,33 @@ export function RutaPage() {
                         )}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0">
                       {conPedido.has(c.id) && (
-                        <Button size="sm" variant="secondary" className="h-7 gap-1 border border-[hsl(28_95%_55%)] px-2 text-[11px] text-[hsl(28_95%_55%)]" onClick={() => abrirEntrega(c.id)} title="Entregar pedido">
-                          <Package className="h-3.5 w-3.5" /> <span>Entregar</span>
+                        <Button size="sm" variant="secondary" className="h-11 flex-1 gap-1 border border-[hsl(28_95%_55%)] px-3 text-xs text-[hsl(28_95%_55%)] sm:h-7 sm:flex-none sm:px-2 sm:text-[11px]" onClick={() => abrirEntrega(c.id)} title="Entregar pedido">
+                          <Package className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> <span>Entregar</span>
                         </Button>
                       )}
-                      <Button size="sm" className="h-7 gap-1 px-2 text-[11px]" onClick={() => setSaleClient({ ...c, ruta_id: rutaId === "all" ? c.ruta_id : rutaId })} title="Vender">
-                        <Zap className="h-3.5 w-3.5" /> <span>Vender</span>
+                      <Button size="sm" className="h-11 flex-1 gap-1 px-3 text-xs sm:h-7 sm:flex-none sm:px-2 sm:text-[11px]" onClick={() => setSaleClient({ ...c, ruta_id: rutaId === "all" ? c.ruta_id : rutaId })} title="Vender">
+                        <Zap className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> <span>Vender</span>
                       </Button>
                       <Button
                         size="sm"
                         variant={saldo > 0 ? "secondary" : "outline"}
-                        className={cn("h-7 gap-1 px-2 text-[11px]", saldo === 0 && "opacity-50")}
+                        className={cn("h-11 flex-1 gap-1 px-3 text-xs sm:h-7 sm:flex-none sm:px-2 sm:text-[11px]", saldo === 0 && "opacity-50")}
                         disabled={saldo === 0}
                         onClick={() => setAbonoClient(c)}
                         title="Abonar"
                       >
-                        <HandCoins className="h-3.5 w-3.5" /> <span>Abonar</span>
+                        <HandCoins className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> <span>Abonar</span>
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 px-2 text-[11px]"
+                        className="h-11 flex-1 gap-1 px-3 text-xs sm:h-7 sm:flex-none sm:px-2 sm:text-[11px]"
                         onClick={() => setHistClient(c)}
                         title="Historial"
                       >
-                        <History className="h-3.5 w-3.5" /> <span>Historial</span>
+                        <History className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> <span>Historial</span>
                       </Button>
                     </div>
                   </div>

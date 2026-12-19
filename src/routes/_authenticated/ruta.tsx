@@ -514,6 +514,9 @@ export function RutaPage() {
           </div>
         </div>
 
+        </div>
+        )}
+        <div className="mt-2 space-y-2">
         {/* control de orden de entrega (solo en una ruta) */}
         {vista === "lista" && rutaId !== "all" && (
           <div className="flex flex-wrap items-center gap-2">
@@ -580,7 +583,6 @@ export function RutaPage() {
           </div>
         )}
         </div>
-        )}
         </div>
 
         {/* modo ordenar */}

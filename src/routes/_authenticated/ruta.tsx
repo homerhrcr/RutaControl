@@ -622,28 +622,26 @@ export function RutaPage() {
                         </Button>
                       )}
                       <Button size="sm" className="h-7 gap-1 px-2 text-[11px]" onClick={() => setSaleClient({ ...c, ruta_id: rutaId === "all" ? c.ruta_id : rutaId })} title="Vender">
-                        <Zap className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Vender</span>
+                        <Zap className="h-3.5 w-3.5" /> <span>Vender</span>
                       </Button>
                       <Button
-                        size="icon"
+                        size="sm"
                         variant={saldo > 0 ? "secondary" : "outline"}
-                        className={cn("h-7 w-7", saldo === 0 && "opacity-50")}
+                        className={cn("h-7 gap-1 px-2 text-[11px]", saldo === 0 && "opacity-50")}
                         disabled={saldo === 0}
                         onClick={() => setAbonoClient(c)}
                         title="Abonar"
-                        aria-label="Abonar"
                       >
-                        <HandCoins className="h-3.5 w-3.5" />
+                        <HandCoins className="h-3.5 w-3.5" /> <span>Abonar</span>
                       </Button>
                       <Button
-                        size="icon"
+                        size="sm"
                         variant="outline"
-                        className="h-7 w-7"
+                        className="h-7 gap-1 px-2 text-[11px]"
                         onClick={() => setHistClient(c)}
                         title="Historial"
-                        aria-label="Historial"
                       >
-                        <History className="h-3.5 w-3.5" />
+                        <History className="h-3.5 w-3.5" /> <span>Historial</span>
                       </Button>
                     </div>
                   </div>

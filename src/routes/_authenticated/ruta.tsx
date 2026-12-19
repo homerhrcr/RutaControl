@@ -108,12 +108,12 @@ export function RutaPage() {
   const { data: pendientesCamion } = usePendientesCamion();
   const [dispoOpen, setDispoOpen] = useState(false);
   const [contadoBusy, setContadoBusy] = useState(false);
-  const [fichaAbierta, setFichaAbierta] = useState(false);
+  const [fichaAbierta, setFichaAbierta] = useState(true);
   useEffect(() => {
     let ultimo = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
-      if (y <= 8) setFichaAbierta(true);
+      if (y <= 8 || y < ultimo - 4) setFichaAbierta(true);
       else if (y > ultimo + 4) setFichaAbierta(false);
       ultimo = y;
     };
@@ -432,42 +432,11 @@ export function RutaPage() {
       <PageHeader title="Iniciar Ruta" subtitle={today ? `Hoy: ${today}` : `Vendedor: ${nombre}`} />
 
       <div className="space-y-4 p-4 md:p-6">
-        {/* bloque fijo: barra compacta con buscador; la ficha completa se despliega encima de la lista */}
-        <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 pb-2 pt-3 shadow-md backdrop-blur-md md:-mx-6 md:px-6 md:pt-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={fichaAbierta ? "Ocultar ficha" : "Mostrar ficha"}
-            aria-expanded={fichaAbierta}
-            onClick={() => setFichaAbierta((v) => !v)}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-md border bg-card hover:bg-muted"
-          >
-            {fichaAbierta ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-          </button>
-          {vista === "lista" && !ordenMode ? (
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="h-11 pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                  onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="flex-1" />
-          )}
-        </div>
         {fichaAbierta && (
-        <div className="absolute inset-x-0 top-full z-30 max-h-[75dvh] space-y-4 overflow-y-auto overscroll-contain border-b bg-background px-4 pb-4 pt-3 shadow-xl md:px-6">
+        <div className="space-y-4 [overflow-anchor:none]">
         {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
         {/* resumen */}
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
+        <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
           <StatCard icon={ShoppingBag} label="Ventas hoy" value={formatCRC(resumen?.totalVentas ?? 0)} resumen="todas" ruta={rutaId === "all" ? undefined : rutaId} />
           <StatCard icon={Wallet} label="Cobrado hoy" value={formatCRC(resumen?.cobrado ?? 0)} tone="accent" />
           <StatCard icon={Wallet} label="Cobrado en efectivo" value={formatCRC(resumen?.efectivo ?? 0)} tone="accent" resumen="efectivo" ruta={rutaId === "all" ? undefined : rutaId} />
@@ -516,6 +485,37 @@ export function RutaPage() {
 
         </div>
         )}
+        {/* bloque fijo: buscador, botones, siguiente y filtros; siempre visible al bajar */}
+        <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 pb-2 pt-3 shadow-md backdrop-blur-md md:-mx-6 md:px-6 md:pt-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={fichaAbierta ? "Ocultar indicadores" : "Mostrar indicadores"}
+            aria-expanded={fichaAbierta}
+            onClick={() => setFichaAbierta((v) => !v)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md border bg-card hover:bg-muted"
+          >
+            {fichaAbierta ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          </button>
+          {vista === "lista" && !ordenMode ? (
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input ref={buscarClienteRef} placeholder="Buscar cliente…" className="h-11 pl-9 pr-10 text-base" value={search} onChange={(e) => setSearch(e.target.value)} />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => { setSearch(""); buscarClienteRef.current?.focus(); }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
+        </div>
         <div className="mt-2 space-y-2">
         {/* control de orden de entrega (solo en una ruta) */}
         {vista === "lista" && rutaId !== "all" && (
@@ -763,7 +763,7 @@ function StatCard({
   const toneClass =
     tone === "accent" ? "bg-accent/15 text-accent" : tone === "warning" ? "bg-warning/20 text-warning" : tone === "destructive" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary";
   const tarjeta = (
-    <Card className={cn("h-full p-3", resumen && "transition-colors hover:border-primary")}>
+    <Card className={cn("h-full min-w-0 p-3", resumen && "transition-colors hover:border-primary")}>
       <div className={cn("mb-2 grid h-9 w-9 place-items-center rounded-lg", toneClass)}>
         <Icon className="h-5 w-5" />
       </div>

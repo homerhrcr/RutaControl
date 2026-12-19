@@ -40,6 +40,7 @@ import {
   Users,
   History,
   ListOrdered,
+  Clock,
   Check,
   Navigation,
   List,
@@ -52,6 +53,15 @@ import {
 
 // Cliente genérico para ventas de contado: se crea una vez por ruta y no aparece en la lista de visitas.
 const CLIENTE_CONTADO = "Cliente contado";
+
+// Filtro por estado de los clientes de la ruta (barra fija arriba).
+type FiltroEstado = "todas" | "pendientes" | "ventas" | "visitas";
+const FILTROS: { key: FiltroEstado; label: string; icon: typeof List }[] = [
+  { key: "todas", label: "Todas", icon: List },
+  { key: "pendientes", label: "Pendientes por visitar", icon: Clock },
+  { key: "ventas", label: "Ventas ya realizadas", icon: ShoppingBag },
+  { key: "visitas", label: "Visitas ya realizadas", icon: CheckCircle2 },
+];
 
 export const Route = createFileRoute("/_authenticated/ruta")({
   head: () => ({
@@ -87,6 +97,7 @@ export function RutaPage() {
   const [entregaPedido, setEntregaPedido] = useState<any | null>(null);
   const [ordenMode, setOrdenMode] = useState(false);
   const [vista, setVista] = useState<"lista" | "mapa">("lista");
+  const [filtro, setFiltro] = useState<FiltroEstado>("todas");
   const [orderList, setOrderList] = useState<any[] | null>(null);
   const [saving, setSaving] = useState(false);
   const invalidate = useInvalidate();
@@ -518,6 +529,25 @@ export function RutaPage() {
           </div>
         )}
 
+        {/* barra de filtro por estado */}
+        {vista === "lista" && !ordenMode && (
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Filtrar clientes por estado">
+            {FILTROS.map((f) => (
+              <Button
+                key={f.key}
+                size="sm"
+                variant={filtro === f.key ? "default" : "outline"}
+                className="h-auto min-h-8 gap-1.5 whitespace-normal px-2 py-1.5 text-left text-xs leading-tight"
+                aria-pressed={filtro === f.key}
+                onClick={() => setFiltro(f.key)}
+              >
+                <f.icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{f.label}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+
         </div>
 
         {/* modo ordenar */}
@@ -527,7 +557,7 @@ export function RutaPage() {
 
         {!ordenMode && vista === "lista" && (
           <div className="space-y-3">
-            {secciones.map((s) => (
+            {secciones.filter((s) => filtro === "todas" || s.key === filtro).map((s) => (
               <div key={s.key} className="space-y-1.5">
                 <p className="text-sm font-bold">{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></p>
               <div className="grid gap-1.5">

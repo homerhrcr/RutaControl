@@ -405,6 +405,8 @@ export function RutaPage() {
       <PageHeader title="Iniciar Ruta" subtitle={today ? `Hoy: ${today}` : `Vendedor: ${nombre}`} />
 
       <div className="space-y-4 p-4 md:p-6">
+        {/* bloque fijo: ficha, indicadores, buscador y botones de secciones */}
+        <div className="sticky top-0 z-20 -mx-4 space-y-4 bg-background px-4 pb-3 pt-4 shadow-md md:-mx-6 md:px-6 md:pt-6 max-md:max-h-[60dvh] max-md:overflow-y-auto">
         {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
         {/* resumen */}
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
@@ -518,13 +520,7 @@ export function RutaPage() {
           </div>
         )}
 
-        {/* modo ordenar */}
-        {vista === "lista" && ordenMode && orderList && (
-          <OrdenRuta clientes={orderList.filter((c) => !visitadosSet.has(c.id))} disabled={saving} onMove={moveItem} />
-        )}
-
         {!ordenMode && vista === "lista" && (
-          <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2">
               {secciones.map((s) => (
                 <button
@@ -542,6 +538,16 @@ export function RutaPage() {
                 </button>
               ))}
             </div>
+        )}
+        </div>
+
+        {/* modo ordenar */}
+        {vista === "lista" && ordenMode && orderList && (
+          <OrdenRuta clientes={orderList.filter((c) => !visitadosSet.has(c.id))} disabled={saving} onMove={moveItem} />
+        )}
+
+        {!ordenMode && vista === "lista" && (
+          <div className="space-y-3">
             {secciones.filter((s) => abiertas[s.key]).map((s) => (
               <div key={s.key} className="space-y-1.5">
                 <p className="text-sm font-bold">{s.titulo} <span className="font-normal text-muted-foreground">({s.lista.length})</span></p>

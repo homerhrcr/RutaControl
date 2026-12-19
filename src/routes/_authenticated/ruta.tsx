@@ -16,7 +16,6 @@ import { MapaRutas } from "@/components/MapaRutas";
 import { OrdenRuta } from "@/components/OrdenRuta";
 import { moverAPosicion } from "@/lib/orden-ruta";
 import { useOrdenAprendido, guardarOrdenAprendido } from "@/lib/orden-aprendido";
-import { EvidenciaButton } from "@/components/EvidenciaButton";
 import { useCargasCamion, usePendientesCamion, descontarPendientes, disponibleCamion } from "@/lib/carga-camion";
 import { FinalizarRutaButton } from "@/components/EstadoRuta";
 import { useOnline } from "@/lib/offline";
@@ -646,7 +645,6 @@ export function RutaPage() {
                       >
                         <History className="h-3.5 w-3.5" />
                       </Button>
-                      <EvidenciaButton entidad="clientes" entidadId={c.id} compact />
                     </div>
                   </div>
                 </Card>

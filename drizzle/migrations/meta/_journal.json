@@ -351,6 +351,13 @@
       "when": 1797722680696,
       "tag": "0049_productos_read_solo_miembros",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798125221926,
+      "tag": "0050_clientes_creado_por",
+      "breakpoints": true
     }
   ]
 }

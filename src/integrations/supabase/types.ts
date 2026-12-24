@@ -544,6 +544,8 @@ export type Database = {
           activo: boolean
           canton: string | null
           correo_fe: string | null
+          creado_por: string | null
+          creado_por_nombre: string | null
           created_at: string
           direccion: string | null
           distrito: string | null
@@ -567,6 +569,8 @@ export type Database = {
           activo?: boolean
           canton?: string | null
           correo_fe?: string | null
+          creado_por?: string | null
+          creado_por_nombre?: string | null
           created_at?: string
           direccion?: string | null
           distrito?: string | null
@@ -589,6 +593,8 @@ export type Database = {
           activo?: boolean
           canton?: string | null
           correo_fe?: string | null
+          creado_por?: string | null
+          creado_por_nombre?: string | null
           created_at?: string
           direccion?: string | null
           distrito?: string | null

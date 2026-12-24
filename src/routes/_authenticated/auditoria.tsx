@@ -26,9 +26,9 @@ export const Route = createFileRoute("/_authenticated/auditoria")({
   head: () => ({
     meta: [
       { title: "Auditoría — Ruta Directo" },
-      { name: "description", content: "Registro de cambios en ventas y abonos de Ruta Directo." },
+      { name: "description", content: "Registro de cambios en ventas, abonos y clientes de Ruta Directo." },
       { property: "og:title", content: "Auditoría — Ruta Directo" },
-      { property: "og:description", content: "Registro de cambios en ventas y abonos de Ruta Directo." },
+      { property: "og:description", content: "Registro de cambios en ventas, abonos y clientes de Ruta Directo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -54,6 +54,7 @@ const ACCION_LABEL: Record<string, string> = {
 const ENTIDAD_LABEL: Record<string, string> = {
   ventas: "Venta",
   abonos: "Abono",
+  clientes: "Cliente",
 };
 
 function accionVariant(accion: string): "default" | "secondary" | "destructive" {
@@ -73,7 +74,7 @@ export function AuditoriaPage() {
       const { data: rows, error } = await supabase
         .from("auditoria")
         .select("id, usuario_id, accion, entidad, detalle, fecha")
-        .in("entidad", ["ventas", "abonos"])
+        .in("entidad", ["ventas", "abonos", "clientes"])
         .order("fecha", { ascending: false })
         .limit(500);
       if (error) throw error;
@@ -115,7 +116,7 @@ export function AuditoriaPage() {
 
   return (
     <div>
-      <PageHeader title="Auditoría" subtitle="Cambios en ventas y abonos" />
+      <PageHeader title="Auditoría" subtitle="Cambios en ventas, abonos y clientes" />
       <div className="space-y-4 p-4">
         <div className="flex items-center gap-2">
           <Select value={entidad} onValueChange={setEntidad}>
@@ -126,6 +127,7 @@ export function AuditoriaPage() {
               <SelectItem value="todas">Todas</SelectItem>
               <SelectItem value="ventas">Ventas</SelectItem>
               <SelectItem value="abonos">Abonos</SelectItem>
+              <SelectItem value="clientes">Clientes</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -157,6 +159,7 @@ function RegistroRow({ r }: { r: any }) {
   const nuevo = detalle.nuevo ?? null;
   const anterior = detalle.anterior ?? null;
   const monto = nuevo?.total ?? nuevo?.monto ?? anterior?.total ?? anterior?.monto;
+  const nombreCliente = r.entidad === "clientes" ? (nuevo?.nombre ?? anterior?.nombre) : null;
 
   return (
     <Card className="p-3">
@@ -171,6 +174,7 @@ function RegistroRow({ r }: { r: any }) {
                 <div className="text-sm font-medium">
                   {ENTIDAD_LABEL[r.entidad] ?? r.entidad}
                   {monto != null && ` · ${formatCRC(Number(monto))}`}
+                  {nombreCliente && ` · ${nombreCliente}`}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {r.usuario} · {formatDateTime(r.fecha)}

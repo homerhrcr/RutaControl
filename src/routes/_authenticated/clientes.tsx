@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { normalizarTexto } from "@/lib/texto-busqueda";
 import { supabase } from "@/integrations/supabase/client";
 import { OpcionSelect } from "@/components/OpcionSelect";
+import { formatDate } from "@/lib/format";
 import { useClientes, useRutas, useInvalidate, eliminarCliente } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
@@ -88,6 +89,7 @@ function ClientesPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
+  const [creacion, setCreacion] = useState<{ por: string | null; fecha: string | null } | null>(null);
   const [histCliente, setHistCliente] = useState<{ id: string; nombre: string } | null>(null);
   const [venderCliente, setVenderCliente] = useState<{ id: string; nombre: string } | null>(null);
   const busqueda = Route.useSearch();
@@ -141,6 +143,7 @@ function ClientesPage() {
       latitud: c.latitud != null ? String(c.latitud) : "",
       longitud: c.longitud != null ? String(c.longitud) : "",
     });
+    setCreacion({ por: c.creado_por_nombre ?? null, fecha: c.created_at ?? null });
     setEditId(c.id);
     setOpen(true);
   }
@@ -293,6 +296,12 @@ function ClientesPage() {
                   </Button>
                 )}
               </div>
+            )}
+            {editId && creacion && (
+              <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="cliente-creador">
+                Creado por <span className="font-semibold text-foreground">{creacion.por ?? "Sin registro"}</span>
+                {creacion.fecha && ` · ${formatDate(creacion.fecha)}`}
+              </p>
             )}
             <Field label="Nombre completo">
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />

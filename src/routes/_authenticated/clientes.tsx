@@ -31,7 +31,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Plus, Search, MapPin, Phone, MessageCircle, History, Trash2, ShoppingCart } from "lucide-react";
+import { Plus, Search, MapPin, Phone, MessageCircle, History, Trash2, ShoppingCart, CreditCard } from "lucide-react";
+import { esClienteContado } from "@/lib/cliente-contado";
 import { VenderClienteDialog } from "@/components/VenderClienteDialog";
 import { HistorialCliente } from "@/components/HistorialCliente";
 import { SaldoHistoricoDialog } from "@/components/SaldoHistoricoDialog";
@@ -103,6 +104,36 @@ function ClientesPage() {
   }, [busqueda.cliente, busqueda.venta, clientes]);
   const [delCliente, setDelCliente] = useState<{ id: string; nombre: string } | null>(null);
   const [saldoCliente, setSaldoCliente] = useState<{ id: string; nombre: string; rutaIds: string[] } | null>(null);
+  const [borrarCreditos, setBorrarCreditos] = useState<{ id: string; nombre: string } | null>(null);
+  const [borrandoCreditos, setBorrandoCreditos] = useState(false);
+
+  // Borra todos los créditos del cliente de contado. Las ventas a crédito se anulan con el mismo proceso de eliminar factura.
+  async function confirmarBorrarCreditos() {
+    if (!borrarCreditos) return;
+    setBorrandoCreditos(true);
+    try {
+      const { data: creditos, error } = await supabase.from("creditos").select("id, venta_id").eq("cliente_id", borrarCreditos.id);
+      if (error) throw error;
+      const motivo = "Cliente de contado: sin crédito";
+      const ventas = Array.from(new Set((creditos ?? []).map((c) => c.venta_id).filter((v): v is string => !!v)));
+      const sueltos = (creditos ?? []).filter((c) => !c.venta_id);
+      for (const ventaId of ventas) {
+        const { error: errVenta } = await supabase.rpc("eliminar_factura", { p_venta: ventaId, p_motivo: motivo });
+        if (errVenta) throw errVenta;
+      }
+      for (const c of sueltos) {
+        const { error: errCredito } = await supabase.rpc("admin_eliminar_credito", { p_id: c.id, p_motivo: motivo });
+        if (errCredito) throw errCredito;
+      }
+      toast.success(`Créditos eliminados: ${ventas.length + sueltos.length}`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "No se pudieron eliminar los créditos");
+    } finally {
+      setBorrandoCreditos(false);
+      setBorrarCreditos(null);
+      invalidate(["ventas", "creditos", "creditos-cliente", "creditos-cliente-detalle", "creditos-pendientes", "cobranza", "dashboard"]);
+    }
+  }
 
   async function confirmarEliminar() {
     if (!delCliente) return;
@@ -255,6 +286,15 @@ function ClientesPage() {
                       <MapPin className="h-3.5 w-3.5" />
                     </a>
                   )}
+                  {isAdmin && esClienteContado(c.nombre) && (
+                    <button
+                      onClick={() => setBorrarCreditos({ id: c.id, nombre: c.nombre })}
+                      className="grid h-7 w-7 place-items-center rounded-lg bg-destructive/15 text-destructive"
+                      title="Eliminar créditos de este cliente"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   {isAdmin && (
                     <button
                       onClick={() => setDelCliente({ id: c.id, nombre: c.nombre })}
@@ -384,6 +424,27 @@ function ClientesPage() {
         onClose={() => setSaldoCliente(null)}
         onDone={() => invalidate(["clientes", "creditos-cliente", "creditos-cliente-detalle", "creditos-pendientes", "cobranza"])}
       />
+
+      <AlertDialog open={!!borrarCreditos} onOpenChange={(o) => !o && !borrandoCreditos && setBorrarCreditos(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar los créditos de este cliente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminarán todos los créditos de <strong>{borrarCreditos?.nombre}</strong>. Las ventas a crédito se anularán y no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={borrandoCreditos}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={borrandoCreditos}
+              onClick={confirmarBorrarCreditos}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {borrandoCreditos ? "Eliminando…" : "Eliminar créditos"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!delCliente} onOpenChange={(o) => !o && setDelCliente(null)}>
         <AlertDialogContent>

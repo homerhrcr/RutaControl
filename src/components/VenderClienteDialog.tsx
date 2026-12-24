@@ -7,6 +7,7 @@ import { queueVenta } from "@/lib/offline";
 import { useAuth } from "@/lib/auth";
 import { formatCRC } from "@/lib/format";
 import { normalizarTexto } from "@/lib/texto-busqueda";
+import { esClienteContado } from "@/lib/cliente-contado";
 import { buscarPorCodigo, useLectorPistola, avisoLectura } from "@/lib/codigo-barras";
 import { ordenarSegunCatalogo } from "@/lib/orden-productos";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,10 @@ export function VenderClienteDialog({
   const [descuento, setDescuento] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [metodo, setMetodo] = useState<"contado" | "credito">("contado");
+  const [metodoSel, setMetodoSel] = useState<"contado" | "credito">("contado");
+  const esContado = esClienteContado(cliente?.nombre);
+  // El cliente de contado nunca se vende a crédito.
+  const metodo = esContado ? "contado" : metodoSel;
   const [pago, setPago] = useState<PagoDatos>(pagoVacio);
   const [editPrecio, setEditPrecio] = useState<CartItem | null>(null);
   const [camara, setCamara] = useState(false);
@@ -49,7 +53,7 @@ export function VenderClienteDialog({
     setDescuento(0);
     setSearch("");
     setConfirmOpen(false);
-    setMetodo("contado");
+    setMetodoSel("contado");
     setPago(pagoVacio);
   }
   useEffect(() => { if (open) reset(); }, [open, cliente?.id]);
@@ -281,9 +285,9 @@ export function VenderClienteDialog({
             </div>
             <div className="mt-5">
               <p className="mb-2 text-sm text-muted-foreground">Método de pago</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant={metodo === "contado" ? "default" : "outline"} className="h-12 gap-2" onClick={() => setMetodo("contado")}><Banknote className="h-5 w-5" /> Contado</Button>
-                <Button variant={metodo === "credito" ? "default" : "outline"} className="h-12 gap-2" onClick={() => setMetodo("credito")}><CreditCard className="h-5 w-5" /> Crédito</Button>
+              <div className={`grid gap-2 ${esContado ? "grid-cols-1" : "grid-cols-2"}`}>
+                <Button variant={metodo === "contado" ? "default" : "outline"} className="h-12 gap-2" onClick={() => setMetodoSel("contado")}><Banknote className="h-5 w-5" /> Contado</Button>
+                {!esContado && <Button variant={metodo === "credito" ? "default" : "outline"} className="h-12 gap-2" onClick={() => setMetodoSel("credito")}><CreditCard className="h-5 w-5" /> Crédito</Button>}
               </div>
             </div>
             {metodo === "contado" && <div className="mt-3"><PagoCampos value={pago} onChange={setPago} total={total} /></div>}

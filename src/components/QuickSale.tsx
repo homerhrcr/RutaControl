@@ -27,6 +27,7 @@ import { AbonoEnVenta, registrarAbonosVisita } from "@/components/AbonoEnVenta";
 import { FichaClienteVenta } from "@/components/FichaClienteVenta";
 import { AbonarCreditosVenta } from "@/components/AbonarCreditosVenta";
 import { EditarClienteDialog } from "@/components/EditarClienteDialog";
+import { esClienteContado } from "@/lib/cliente-contado";
 
 const claveBorrador = (clienteId: string) => `lr_borrador_venta_${clienteId}`;
 
@@ -46,6 +47,7 @@ export function QuickSale({
   const [datosEditados, setDatosEditados] = useState<{ id: string; nombre: string } | null>(null);
   // nombre actualizado al editar el cliente desde la venta (se ve al instante, sin salir)
   const cliente = clienteProp && datosEditados?.id === clienteProp.id ? { ...clienteProp, nombre: datosEditados.nombre } : clienteProp;
+  const esContado = esClienteContado(cliente?.nombre);
   const { data: cargas } = useCargasCamion();
   const { data: pendientes = [] } = usePendientesCamion();
   const disponibles = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (c.vendedor_id === user?.id || isAdmin));
@@ -246,7 +248,8 @@ export function QuickSale({
     return r;
   }
 
-  async function finalizar(metodo: "contado" | "credito") {
+  async function finalizar(metodoPedido: "contado" | "credito") {
+    const metodo = esContado ? "contado" : metodoPedido;
     if (!cliente || !user) return;
     if (!carga) return toast.error(sinCamion);
     if (!preciosListos) return toast.error("No se han cargado los precios del cliente");
@@ -553,7 +556,7 @@ export function QuickSale({
 
           <div className="mt-5">
             <p className="mb-2 text-sm text-muted-foreground">Método de pago</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${esContado ? "grid-cols-1" : "grid-cols-2"}`}>
               <Button
                 variant={metodoSel === "contado" ? "default" : "outline"}
                 className="h-12 gap-2"
@@ -561,17 +564,19 @@ export function QuickSale({
               >
                 <Banknote className="h-5 w-5" /> Contado
               </Button>
-              <Button
-                variant={metodoSel === "credito" ? "default" : "outline"}
-                className="h-12 gap-2"
-                onClick={() => setMetodoSel("credito")}
-              >
-                <CreditCard className="h-5 w-5" /> Crédito
-              </Button>
+              {!esContado && (
+                <Button
+                  variant={metodoSel === "credito" ? "default" : "outline"}
+                  className="h-12 gap-2"
+                  onClick={() => setMetodoSel("credito")}
+                >
+                  <CreditCard className="h-5 w-5" /> Crédito
+                </Button>
+              )}
             </div>
           </div>
           {(metodoSel === "contado" || abonoMonto > 0) && <div className="mt-3"><PagoCampos value={pago} onChange={setPago} total={(metodoSel === "contado" ? total : 0) + abonoMonto} /></div>}
-          <div className="mt-3"><AbonoEnVenta creditos={creditosRuta} monto={abonoMonto} onMonto={setAbonoMonto} /></div>
+          {!esContado && <div className="mt-3"><AbonoEnVenta creditos={creditosRuta} monto={abonoMonto} onMonto={setAbonoMonto} /></div>}
           {abonoMonto > 0 && (
             <div className="mt-3 rounded-lg bg-muted p-3 text-sm">
               <div className="flex justify-between"><span>Compra de hoy{metodoSel === "credito" ? " (a crédito)" : ""}</span><span>{formatCRC(metodoSel === "contado" ? total : 0)}</span></div>

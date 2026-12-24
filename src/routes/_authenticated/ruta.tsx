@@ -14,8 +14,7 @@ import { AbonoDialog } from "@/components/AbonoDialog";
 import { HistorialCliente } from "@/components/HistorialCliente";
 import { MapaRutas } from "@/components/MapaRutas";
 import { OrdenRuta } from "@/components/OrdenRuta";
-import { moverAPosicion } from "@/lib/orden-ruta";
-import { useOrdenAprendido, guardarOrdenAprendido } from "@/lib/orden-aprendido";
+import { moverAPosicion, ordenarClientesManualmente } from "@/lib/orden-ruta";
 import { useCargasCamion, usePendientesCamion, descontarPendientes, disponibleCamion } from "@/lib/carga-camion";
 import { FinalizarRutaButton } from "@/components/EstadoRuta";
 import { useOnline } from "@/lib/offline";
@@ -125,8 +124,6 @@ export function RutaPage() {
   const queryClient = useQueryClient();
 
   const { data: clientes } = useClientes(rutaId === "all" ? undefined : rutaId);
-  // orden aprendido de las visitas anteriores en esta ruta
-  const { data: aprendido } = useOrdenAprendido(rutaId === "all" ? undefined : rutaId);
 
   // saldos por cliente
   const { data: solicitudesDev } = useSolicitudesDevolucion();
@@ -189,15 +186,9 @@ export function RutaPage() {
       }
       // Devolvemos un arreglo (serializable) porque la caché se guarda en el
       // dispositivo para uso sin conexión; un Set se perdería al restaurarla.
-      // orden real de las visitas de hoy (primera visita de cada cliente)
-      const orden = [...(ventas ?? []), ...(abonos ?? [])]
-        .filter((v) => !!v.cliente_id)
-        .sort((a, b) => new Date(a.fecha as string).getTime() - new Date(b.fecha as string).getTime())
-        .map((v) => v.cliente_id as string)
-        .filter((id, i, arr) => arr.indexOf(id) === i);
       const ventaIds = Array.from(new Set((ventas ?? []).map((v) => v.cliente_id).filter(Boolean) as string[]));
       const abonoIds = Array.from(new Set((abonos ?? []).map((a) => a.cliente_id).filter(Boolean) as string[]));
-      return { ids, lastId, orden, ventaIds, abonoIds };
+      return { ids, lastId, ventaIds, abonoIds };
     },
   });
 
@@ -205,19 +196,6 @@ export function RutaPage() {
     () => new Set<string>(Array.isArray(visitadosHoy?.ids) ? visitadosHoy!.ids : []),
     [visitadosHoy],
   );
-
-  // aprende el orden real: las visitas de hoy en esta ruta se guardan para la próxima vez
-  const ordenVisitas = visitadosHoy?.orden;
-  const ordenVisitasKey = (ordenVisitas ?? []).join(",");
-  useEffect(() => {
-    if (rutaId === "all" || !user || !clientes || !ordenVisitas?.length) return;
-    const enRuta = new Set(clientes.map((c) => c.id as string));
-    const items = ordenVisitas
-      .filter((id) => enRuta.has(id))
-      .map((cliente_id, i) => ({ cliente_id, posicion: i + 1 }));
-    if (items.length) void guardarOrdenAprendido(rutaId, items, user.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ordenVisitasKey, rutaId, clientes?.length]);
 
   // resumen del día: de la carga en ruta seleccionada (no del usuario conectado),
   // así el vendedor y el administrador ven las mismas cifras reales de la ruta.
@@ -261,22 +239,11 @@ export function RutaPage() {
 
   const today = todayRouteName();
 
-  // orden de entrega del cliente dentro de la ruta seleccionada
-  // con historial: posición aprendida; sin historial: al final, respetando el orden manual anterior
-  function ordenDe(c: any): number {
-    const aprendida = aprendido?.[c.id];
-    if (aprendida != null) return aprendida;
-    const cr = (c.cliente_rutas ?? []).find((x: any) => x.ruta_id === rutaId) ?? (c.cliente_rutas ?? [])[0];
-    return 100000 + (cr?.orden ?? 9999);
-  }
-
-  // lista ordenada por orden de entrega (cuando hay ruta) o por nombre
+  // Las visitas solo cambian el estado, nunca la posición manual de los clientes.
   const ordenados = useMemo(() => {
     const arr = (clientes ?? []).filter((c) => c.nombre !== CLIENTE_CONTADO);
-    if (rutaId !== "all") arr.sort((a, b) => ordenDe(a) - ordenDe(b));
-    return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientes, rutaId, aprendido]);
+    return rutaId !== "all" ? ordenarClientesManualmente(arr, rutaId) : arr;
+  }, [clientes, rutaId]);
 
   const filtered = useMemo(
     () => ordenados.filter((c) => normalizarTexto(c.nombre).includes(normalizarTexto(search))),
@@ -374,15 +341,6 @@ export function RutaPage() {
         })
         .filter(Boolean) as { id: string; orden: number }[];
       await guardarOrdenRuta(items);
-      // el orden manual también queda como nuevo aprendizaje
-      if (user && rutaId !== "all") {
-        const aprendidoItems = orderList.map((c, i) => ({ cliente_id: c.id as string, posicion: i + 1 }));
-        guardarOrdenAprendido(rutaId, aprendidoItems, user.id);
-        queryClient.setQueryData<Record<string, number>>(
-          ["orden-aprendido", rutaId],
-          Object.fromEntries(aprendidoItems.map((i) => [i.cliente_id, i.posicion])),
-        );
-      }
       const posiciones = new globalThis.Map(items.map((item) => [item.id, item.orden]));
       queryClient.setQueriesData<any[]>({ queryKey: ["clientes"] }, (prev) => prev?.map((cliente) => ({
         ...cliente,

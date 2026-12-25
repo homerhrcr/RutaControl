@@ -1,4 +1,5 @@
-import { desglosarMedio } from "@/lib/pago-mixto";
+import { equipoDeCarga, esDelEquipo } from "@/lib/cobros-ruta";
+import { useCobrosRuta, useMiembrosEmpresa, useNombresUsuarios } from "@/lib/ruta-equipo";
 import { costoProductoRuta } from "@/lib/costos";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -50,7 +51,7 @@ export function CargaCamionPage({ modo }: { modo: "carga" | "liquidacion" }) {
   const [nueva, setNueva] = useState(false);
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const carga = cargas?.find((c) => c.id === seleccion);
-  const visibles = (cargas ?? []).filter((c) => isAdmin || c.vendedor_id === user?.id);
+  const visibles = (cargas ?? []).filter((c) => isAdmin || esDelEquipo(c, user?.id));
   return <div>
     {modo === "carga"
       ? <PageHeader title="Carga de camión" subtitle="Preventa · Producto extra · Camiones en ruta" action={<Button disabled={!online} onClick={() => setNueva(true)}><Plus className="mr-2 h-4 w-4" />Nueva carga</Button>} />
@@ -112,15 +113,8 @@ function NuevaCarga({ onClose, onDone }: { onClose: () => void; onDone: (id: str
   const [busca, setBusca] = useState("");
   const [seleccionados, setSeleccionados] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const { data: miembros } = useQuery({ queryKey: ["cargas_camion-vendedores"], enabled: isAdmin, queryFn: async () => {
-    const { data, error } = await supabase.from("organization_members").select("user_id, role").eq("estado", "active").in("role", ["vendedor", "administrador"]);
-    if (error) throw error;
-    const ids = [...new Set((data ?? []).map((m) => m.user_id))];
-    if (!ids.length) return [];
-    const { data: perfiles, error: e } = await supabase.from("profiles").select("id, nombre").in("id", ids);
-    if (e) throw e;
-    return perfiles ?? [];
-  } });
+  const { data: miembros } = useMiembrosEmpresa();
+  const [equipo, setEquipo] = useState<string[]>([]);
   const { data: pedidos, isFetching } = useQuery({ queryKey: ["pedidos-carga", ruta], queryFn: async () => {
     // Todos los pedidos pendientes de la ruta, sin importar la fecha: la ruta puede tardar varios días.
     const { data, error } = await supabase.from("pedidos").select("*, clientes(nombre), pedidos_detalle(*)").or(ruta ? `ruta_id.eq.${ruta},ruta_id.is.null` : "ruta_id.is.null").in("estado", ["confirmado", "cargado"]).is("carga_id", null).order("fecha_entrega").order("created_at");
@@ -147,6 +141,11 @@ function NuevaCarga({ onClose, onDone }: { onClose: () => void; onDone: (id: str
     try {
       const { data, error } = await supabase.rpc("abrir_carga_camion", { p: { id, ruta_id: ruta, fecha, vendedor_id: vendedor, vehiculo, notas, pedidos: seleccionados, totales: resumen.filter((r) => r.total > 0).map((r) => ({ producto_id: r.id, cantidad: r.total })) } });
       if (error) throw error;
+      const acompanantes = equipo.filter((u) => u !== vendedor);
+      if (isAdmin && acompanantes.length) {
+        const { error: errorEquipo } = await supabase.rpc("guardar_equipo_carga", { p_carga: data, p_usuarios: acompanantes });
+        if (errorEquipo) toast.error("El camión se cargó, pero no se guardaron los acompañantes. Agréguelos desde «Equipo del camión».");
+      }
       await Promise.all(["cargas_camion", "productos", "pedidos", "pedidos-carga", "pedidos-carga-consolidado"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast.success("Camión cargado");
       onDone(data);
@@ -156,8 +155,9 @@ function NuevaCarga({ onClose, onDone }: { onClose: () => void; onDone: (id: str
   return <Dialog open onOpenChange={(o) => !o && !busy && onClose()}><DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Nueva carga de camión</DialogTitle><DialogDescription>Cantidades a bordo</DialogDescription></DialogHeader>
     <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="carga-ruta">Ruta</Label><select id="carga-ruta" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={ruta} onChange={(e) => { setRuta(e.target.value); setSeleccionados([]); }}><option value="">Seleccionar ruta…</option>{rutas?.filter((r) => r.activo || r.id === ruta).map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select></div><div className="space-y-1"><Label htmlFor="carga-fecha">Fecha de salida</Label><Input id="carga-fecha" type="date" value={fecha} onChange={(e) => { setFecha(e.target.value); setSeleccionados([]); }} /></div>
       <div className="space-y-1"><Label htmlFor="carga-vehiculo">Vehículo / placa</Label><Input id="carga-vehiculo" value={vehiculo} onChange={(e) => setVehiculo(e.target.value)} /></div>
-      {isAdmin && <div className="space-y-1"><Label htmlFor="carga-vendedor">Vendedor responsable</Label><select id="carga-vendedor" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={vendedor} onChange={(e) => setVendedor(e.target.value)}><option value={user?.id}>Yo</option>{miembros?.filter((m) => m.id !== user?.id).map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></div>}
+      {isAdmin && <div className="space-y-1"><Label htmlFor="carga-vendedor">Vendedor responsable</Label><select id="carga-vendedor" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={vendedor} onChange={(e) => setVendedor(e.target.value)}><option value={user?.id}>Yo</option>{miembros?.filter((m) => m.id !== user?.id && m.role !== "cobrador").map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></div>}
     </div>
+    {isAdmin && <fieldset className="space-y-1 rounded-md border p-3"><legend className="px-1 text-sm font-semibold">También van en el camión</legend><p className="text-xs text-muted-foreground">Los cobros de estas personas cuentan en el efectivo de esta ruta. Lo que cobre cualquier otro usuario queda aparte como cobro externo.</p><div className="grid gap-1 sm:grid-cols-2">{miembros?.filter((m) => m.id !== vendedor).map((m) => <label key={m.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={equipo.includes(m.id)} onChange={(e) => setEquipo((s) => e.target.checked ? [...s, m.id] : s.filter((x) => x !== m.id))} />{m.nombre}</label>)}</div>{!miembros?.some((m) => m.id !== vendedor) && <p className="text-sm text-muted-foreground">No hay más usuarios activos en la empresa.</p>}</fieldset>}
     <section className="space-y-2 border-t pt-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Pedidos de preventa</h3><Button size="sm" variant="ghost" onClick={() => setSeleccionados((pedidos ?? []).map((p) => p.id))}>Seleccionar todos</Button></div>{isFetching && <p className="text-sm text-muted-foreground">Cargando pedidos…</p>}{!isFetching && !pedidos?.length && <p className="text-sm text-muted-foreground">No hay pedidos pendientes para esta ruta.</p>}{pedidos?.map((p) => <label key={p.id} className="flex items-center gap-3 border-b py-2 text-sm"><input type="checkbox" checked={seleccionados.includes(p.id)} onChange={(e) => setSeleccionados((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /><span className="min-w-0 flex-1">{p.clientes?.nombre}{!p.ruta_id && <Badge variant="outline" className="ml-2">Sin ruta</Badge>}<span className="ml-2 text-xs text-muted-foreground">📅 {fechaLegible(p.fecha_entrega)}</span></span><span className="text-muted-foreground">{numero(p.pedidos_detalle.reduce((s, d) => s + Number(d.cantidad), 0))} unidades</span></label>)}</section>
     <section className="space-y-2 border-t pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Total que sube al camión</h3>
@@ -231,14 +231,23 @@ function DetalleCarga({ carga, pendientes }: { carga: CargaCamion; pendientes: N
     return data;
   } });
   const total = (ventas ?? []).reduce((s, v) => s + Number(v.total), 0);
-  const { data: abonosCarga } = useQuery({ queryKey: ["abonos-carga", carga.id, carga.cerrada_en], queryFn: async () => {
-    let q = supabase.from("abonos").select("monto, medio_pago").eq("cobrador_id", carga.vendedor_id).gte("fecha", carga.created_at);
-    if (carga.cerrada_en) q = q.lte("fecha", carga.cerrada_en);
-    const { data, error } = await q; if (error) throw error; return data ?? [];
-  } });
-  const cobros = { efectivoVentas: 0, electronicoVentas: 0, efectivoAbonos: 0, electronicoAbonos: 0 };
-  for (const v of (ventas ?? []).filter((v) => v.metodo_pago === "contado")) { const d = desglosarMedio(v.medio_pago, Number(v.total)); cobros.efectivoVentas += d.efectivo; cobros.electronicoVentas += d.electronico; }
-  for (const a of abonosCarga ?? []) { const d = desglosarMedio(a.medio_pago, Number(a.monto)); cobros.efectivoAbonos += d.efectivo; cobros.electronicoAbonos += d.electronico; }
+  // Mismo cuadre que Iniciar Ruta: solo lo cobrado por el equipo del camión, menos los gastos de la ruta.
+  const { data: cobros } = useCobrosRuta([carga], carga.ruta_id);
+  const nombreUsuario = useNombresUsuarios([carga], [...equipoDeCarga(carga), ...(cobros?.externos.cobradores ?? [])]);
+  const nombresEquipo = equipoDeCarga(carga).map((id) => nombreUsuario(id, "Vendedor responsable")).join(", ");
+  const { data: miembros } = useMiembrosEmpresa();
+  const [equipoEd, setEquipoEd] = useState<string[] | null>(null);
+  async function guardarEquipo() {
+    if (!equipoEd) return;
+    if (!navigator.onLine) return toast.error("Cambiar el equipo necesita conexión");
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc("guardar_equipo_carga", { p_carga: carga.id, p_usuarios: equipoEd });
+      if (error) throw error;
+      await Promise.all(["cargas_camion", "resumen-dia"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      setEquipoEd(null); toast.success("Equipo del camión actualizado");
+    } catch (e) { toast.error(String((e as { message?: string }).message ?? "No se pudo guardar el equipo")); } finally { setBusy(false); }
+  }
   const { data: devsTodas } = useQuery({ queryKey: ["devoluciones-carga", carga.id], queryFn: async () => {
     const fin = new Date(`${carga.fecha}T00:00:00`); fin.setDate(fin.getDate() + 1);
     const { data, error } = await supabase.from("devoluciones").select("devoluciones_detalle(producto_id, cantidad, destino)").eq("ruta_id", carga.ruta_id).gte("fecha", `${carga.fecha}T00:00:00`).lt("fecha", fin.toISOString());
@@ -268,12 +277,16 @@ function DetalleCarga({ carga, pendientes }: { carga: CargaCamion; pendientes: N
     { label: "Ventas sincronizadas", valor: total, tipo: "moneda" },
     { label: "Contado", valor: (ventas ?? []).filter((v) => v.metodo_pago === "contado").reduce((s, v) => s + Number(v.total), 0), tipo: "moneda" },
     { label: "Crédito", valor: (ventas ?? []).filter((v) => v.metodo_pago === "credito").reduce((s, v) => s + Number(v.total), 0), tipo: "moneda" },
-    { label: "Ventas cobradas en efectivo", valor: cobros.efectivoVentas, tipo: "moneda" },
-    { label: "Ventas cobradas SINPE / transferencia", valor: cobros.electronicoVentas, tipo: "moneda" },
-    { label: "Abonos en efectivo", valor: cobros.efectivoAbonos, tipo: "moneda" },
-    { label: "Abonos SINPE / transferencia", valor: cobros.electronicoAbonos, tipo: "moneda" },
-    { label: "Total efectivo a entregar", valor: cobros.efectivoVentas + cobros.efectivoAbonos, tipo: "moneda" },
-    { label: "Total SINPE / transferencia a conciliar", valor: cobros.electronicoVentas + cobros.electronicoAbonos, tipo: "moneda" },
+    { label: "Equipo del camión", valor: nombresEquipo, tipo: "texto" },
+    { label: "Contado del día en efectivo", valor: cobros?.contado.efectivo ?? 0, tipo: "moneda" },
+    { label: "Contado del día SINPE / transferencia", valor: cobros?.contado.electronico ?? 0, tipo: "moneda" },
+    { label: "Abonos a ventas del día", valor: cobros?.abonosDia.total ?? 0, tipo: "moneda" },
+    { label: "Abonos de cuentas anteriores", valor: cobros?.abonosAnteriores.total ?? 0, tipo: "moneda" },
+    { label: "Cobrado en efectivo por el equipo", valor: cobros?.efectivo ?? 0, tipo: "moneda" },
+    { label: "Gastos de la ruta", valor: cobros?.gastos ?? 0, tipo: "moneda" },
+    { label: "Total efectivo a entregar", valor: cobros?.efectivoNeto ?? 0, tipo: "moneda" },
+    { label: "Total SINPE / transferencia a conciliar", valor: cobros?.electronico ?? 0, tipo: "moneda" },
+    { label: "Cobros externos (no suman a la ruta)", valor: cobros?.externos.total ?? 0, tipo: "moneda" },
   ], secciones: [{ titulo: "Control de inventario", columnas: [
     { key: "nombre", titulo: "Producto", tipo: "texto" }, { key: "cargado", titulo: "Total cargado", tipo: "entero" }, { key: "preventa", titulo: "Preventa", tipo: "entero" },
     { key: "vendido", titulo: "Vendido", tipo: "entero" }, { key: "regalia", titulo: "Regalías", tipo: "entero" }, { key: "libre", titulo: "Disponible para vender", tipo: "entero" }, { key: "reservado", titulo: "Preventa pendiente", tipo: "entero" }, { key: "devcliente", titulo: "Devoluciones cliente", tipo: "entero" }, { key: "merma", titulo: "Merma", tipo: "entero" }, { key: "sobrante", titulo: "Sobrante bodega", tipo: "entero" },
@@ -320,7 +333,15 @@ function DetalleCarga({ carga, pendientes }: { carga: CargaCamion; pendientes: N
     {locales.length > 0 && <p className="text-sm text-warning">{locales.length} venta(s) pendientes de sincronizar · Descontadas del disponible local</p>}
     {!cerrada && <p className="text-xs text-muted-foreground">{listaNombre}</p>}
     {!cerrada && preciosListos && estimacion.faltantes.length > 0 && <p className="text-sm text-warning">Complete los precios de esta ruta para calcular la utilidad estimada: {detalle.filter((d) => estimacion.faltantes.includes(d.producto_id)).map((d) => d.nombre_producto).join(", ")}. <Link to="/administracion" className="underline">Administración → Rutas / Precios</Link></p>}
-    <div className="grid gap-2 sm:grid-cols-3">{([["Efectivo a entregar (ventas + abonos)", cobros.efectivoVentas + cobros.efectivoAbonos], ["SINPE / transferencia a conciliar", cobros.electronicoVentas + cobros.electronicoAbonos], ["Vendido a crédito", (ventas ?? []).filter((v) => v.metodo_pago === "credito").reduce((s, v) => s + Number(v.total), 0)]] as [string, number][]).map(([l, v]) => <div key={l} className="rounded-md border-2 border-accent p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="text-lg font-bold">{monedaEstimada(v)}</div></div>)}</div>
+    <div className="flex flex-wrap items-center gap-3 text-sm"><span><strong>Equipo del camión:</strong> {nombresEquipo}</span>{isAdmin && !cerrada && <Button size="sm" variant="outline" disabled={!online} onClick={() => setEquipoEd((carga.cargas_camion_equipo ?? []).map((e) => e.user_id))}><Pencil className="mr-2 h-4 w-4" />Equipo del camión</Button>}</div>
+    <div className="grid gap-2 sm:grid-cols-3">{([["Efectivo a entregar (cobrado − gastos)", cobros?.efectivoNeto ?? 0], ["SINPE / transferencia a conciliar", cobros?.electronico ?? 0], ["Vendido a crédito", cobros?.credito ?? 0]] as [string, number][]).map(([l, v]) => <div key={l} className="rounded-md border-2 border-accent p-3"><div className="text-xs text-muted-foreground">{l}</div><div className={`text-lg font-bold ${v < 0 ? "text-destructive" : ""}`}>{monedaEstimada(v)}</div></div>)}</div>
+    <div className="grid gap-2 sm:grid-cols-4">{([["Contado del día", cobros?.contado.total ?? 0], ["Abonos a ventas del día", cobros?.abonosDia.total ?? 0], ["Abonos de cuentas anteriores", cobros?.abonosAnteriores.total ?? 0], ["Gastos de la ruta", cobros?.gastos ?? 0]] as [string, number][]).map(([l, v]) => <div key={l} className="rounded-md border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="font-bold">{monedaEstimada(v)}</div></div>)}</div>
+    {(cobros?.externos.cantidad ?? 0) > 0 && <p className="rounded-lg border-2 border-warning p-3 text-sm"><strong>Cobros externos: {monedaEstimada(cobros?.externos.total ?? 0)}</strong> · {cobros?.externos.cantidad} {cobros?.externos.cantidad === 1 ? "abono registrado" : "abonos registrados"} por {(cobros?.externos.cobradores ?? []).map((id) => nombreUsuario(id)).join(", ") || "otro usuario"}, fuera del equipo del camión. No se suman al efectivo a entregar.</p>}
+    <Dialog open={equipoEd !== null} onOpenChange={(o) => !busy && !o && setEquipoEd(null)}><DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto"><DialogHeader><DialogTitle>Equipo del camión</DialogTitle><DialogDescription>Marque quiénes van en el camión además del vendedor responsable. Sus cobros cuentan en el efectivo de esta ruta; los de cualquier otro usuario quedan aparte como cobros externos.</DialogDescription></DialogHeader>
+      <p className="text-sm"><strong>Vendedor responsable:</strong> {nombreUsuario(carga.vendedor_id, "Vendedor responsable")}</p>
+      <div className="grid gap-1">{miembros?.filter((m) => m.id !== carga.vendedor_id).map((m) => <label key={m.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={(equipoEd ?? []).includes(m.id)} onChange={(e) => setEquipoEd((s) => e.target.checked ? [...(s ?? []), m.id] : (s ?? []).filter((x) => x !== m.id))} />{m.nombre}</label>)}</div>
+      <Button disabled={busy} onClick={guardarEquipo}>{busy ? "Guardando…" : "Guardar equipo"}</Button>
+    </DialogContent></Dialog>
     <div className="grid gap-2 sm:grid-cols-3">{resumen.map(([l, v]) => <div key={l} className="rounded-md border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className={`text-lg font-bold ${v !== null && v < 0 ? "text-destructive" : "text-primary"}`}>{!preciosListos || productosTodos === undefined ? "Cargando…" : monedaEstimada(v)}</div></div>)}</div>
     <section className="space-y-2"><h3 className="font-semibold">Valoración estimada de salida</h3><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-2 text-left">Producto</th><th>Cargado</th><th>Precio costo</th><th>Total costo</th><th>Precio venta estimado</th><th>Total venta estimado</th></tr></thead><tbody>{detalle.map((d) => { const f = valorLinea(d.producto_id); return <tr key={d.id} className="border-b"><td className="py-2">{d.nombre_producto}</td><td className="text-right">{numero(cargado(d))}</td><td className="text-right">{monedaEstimada(f?.costo ?? null)}</td><td className="text-right">{monedaEstimada(f?.costoTotal ?? null)}</td><td className="text-right">{monedaEstimada(f?.venta ?? null)}</td><td className="text-right">{monedaEstimada(f?.ventaTotal ?? null)}</td></tr>; })}</tbody><tfoot><tr className="border-t font-bold"><td className="py-2" colSpan={3}>Total estimado</td><td className="text-right">{monedaEstimada(costoTotal)}</td><td></td><td className="text-right">{monedaEstimada(ventaTotal)}</td></tr></tfoot></table></div></section>
     <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-3 text-left">Producto</th><th>Total cargado</th><th>Preventa</th><th>Vendido</th><th>Regalías</th><th>Disponible para vender</th><th>Preventa pendiente</th><th>Devoluciones cliente</th><th>Merma</th><th>{cerrada ? "Sobrante bodega" : "Queda en camión"}</th></tr></thead><tbody>{detalle.map((d) => <tr key={d.id} className="border-b"><td className="py-3 font-medium">{d.nombre_producto}</td>{[cargado(d), d.preventa, vend(d), reg(d), disponibleCamion(d), d.reservado, devCliente(d.producto_id), d.merma, sobranteDe(d)].map((n, i) => <td key={i} className={`text-center ${i === 4 ? (estadoStockCamion(disponibleCamion(d)) !== "disponible" && !cerrada ? "stock-bajo" : "font-bold text-primary") : ""}`}>{i === 4 && Number(n) === 0 && !cerrada ? "Agotado" : numero(Number(n))}</td>)}</tr>)}</tbody></table></div>
@@ -334,7 +355,7 @@ function DetalleCarga({ carga, pendientes }: { carga: CargaCamion; pendientes: N
       <Button disabled={busy} onClick={guardarCostos}>{busy ? "Guardando…" : "Guardar costos"}</Button>
     </DialogContent></Dialog>
     {carga.notas && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{carga.notas}</p>}
-    {carga.estado === "en_ruta" && <div className="flex flex-wrap gap-3"><Button variant="outline" asChild><Link to="/ruta"><Truck className="mr-2 h-4 w-4" />Ventas en ruta</Link></Button>{isAdmin && <Button variant="outline" disabled={!online} onClick={abrirEdicion}><Pencil className="mr-2 h-4 w-4" />Editar carga</Button>}{(isAdmin || carga.vendedor_id === user?.id) && <Button disabled={!online || locales.length > 0} onClick={() => setCerrar(true)}><PackageCheck className="mr-2 h-4 w-4" />Liquidar y registrar sobrantes</Button>}{(isAdmin || carga.vendedor_id === user?.id) && <Button variant="outline" disabled={!online || locales.length > 0} onClick={() => setRegistrarMerma(true)}>Registrar merma</Button>}{isAdmin && <Button variant="secondary" disabled={!online || locales.length > 0} onClick={() => setCierreGlobal(true)}><PackageCheck className="mr-2 h-4 w-4" />Cierre global de ruta</Button>}{(isAdmin || carga.vendedor_id === user?.id) && <FinalizarRutaButton carga={carga} disabled={!online || locales.length > 0} />}</div>}
+    {carga.estado === "en_ruta" && <div className="flex flex-wrap gap-3"><Button variant="outline" asChild><Link to="/ruta"><Truck className="mr-2 h-4 w-4" />Ventas en ruta</Link></Button>{isAdmin && <Button variant="outline" disabled={!online} onClick={abrirEdicion}><Pencil className="mr-2 h-4 w-4" />Editar carga</Button>}{(isAdmin || carga.vendedor_id === user?.id) && <Button disabled={!online || locales.length > 0} onClick={() => setCerrar(true)}><PackageCheck className="mr-2 h-4 w-4" />Liquidar y registrar sobrantes</Button>}{(isAdmin || esDelEquipo(carga, user?.id)) && <Button variant="outline" disabled={!online || locales.length > 0} onClick={() => setRegistrarMerma(true)}>Registrar merma</Button>}{isAdmin && <Button variant="secondary" disabled={!online || locales.length > 0} onClick={() => setCierreGlobal(true)}><PackageCheck className="mr-2 h-4 w-4" />Cierre global de ruta</Button>}{(isAdmin || carga.vendedor_id === user?.id) && <FinalizarRutaButton carga={carga} disabled={!online || locales.length > 0} />}</div>}
     {pendienteLiq && <div className="space-y-3 rounded-lg border-2 border-warning p-3"><p className="text-sm">Ruta finalizada{carga.finalizada_en ? ` el ${new Date(carga.finalizada_en).toLocaleString("es-CR")}` : ""}. Las ventas, entregas y edición están bloqueadas hasta liquidar el camión.</p>{carga.nota_finalizacion && <p className="text-sm"><strong>Nota del vendedor:</strong> {carga.nota_finalizacion}</p>}<div className="flex flex-wrap gap-3"><Button variant="outline" disabled><Truck className="mr-2 h-4 w-4" />Ventas en ruta</Button><Button variant="outline" disabled><Pencil className="mr-2 h-4 w-4" />Editar carga</Button>{(isAdmin || carga.vendedor_id === user?.id) && <Button disabled={!online || locales.length > 0} onClick={() => setCerrar(true)}><PackageCheck className="mr-2 h-4 w-4" />Liquidar y registrar sobrantes</Button>}{isAdmin && <Button variant="secondary" disabled={!online || locales.length > 0} onClick={() => setCierreGlobal(true)}><PackageCheck className="mr-2 h-4 w-4" />Cierre global de ruta</Button>}{isAdmin && <ReabrirRutaButton carga={carga} disabled={!online} />}</div>{!isAdmin && <p className="text-xs text-muted-foreground">¿Finalizó por error? Solicite a un administrador que reabra la ruta.</p>}</div>}
     <Dialog open={editar} onOpenChange={(o) => !busy && setEditar(o)}><DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto"><DialogHeader><DialogTitle>Editar carga</DialogTitle><DialogDescription>Ajuste el producto extra a bordo. La diferencia se descuenta o regresa a bodega.</DialogDescription></DialogHeader>
       {!!pedidosPend?.length && <section className="space-y-1 border-b pb-3"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Preventas pendientes de cargar</h3><Button size="sm" variant="ghost" onClick={() => setPedidosAgregar(pedidosPend.map((p) => p.id))}>Seleccionar todos</Button></div>{pedidosPend.map((p) => <label key={p.id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={pedidosAgregar.includes(p.id)} onChange={(e) => setPedidosAgregar((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /><span className="flex-1">{p.clientes?.nombre} <span className="text-xs text-muted-foreground">📅 {fechaLegible(p.fecha_entrega)}</span></span><span className="text-muted-foreground">{numero(p.pedidos_detalle.reduce((s, d) => s + Number(d.cantidad), 0))} u.</span></label>)}<p className="text-xs text-muted-foreground">Los pedidos marcados se suben al camión y se descuentan de bodega.</p></section>}

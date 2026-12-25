@@ -260,6 +260,49 @@ export type Database = {
           },
         ]
       }
+      cargas_camion_equipo: {
+        Row: {
+          carga_id: string
+          created_at: string
+          id: string
+          nombre: string
+          organization_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          carga_id: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          organization_id?: string
+          user_id: string
+        }
+        Update: {
+          carga_id?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cargas_camion_equipo_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "cargas_camion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cargas_camion_equipo_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       catalogo_opciones: {
         Row: {
           activo: boolean
@@ -2646,8 +2689,16 @@ export type Database = {
         Args: { p_motivo: string; p_venta: string }
         Returns: undefined
       }
+      es_equipo_carga: {
+        Args: { p_carga: string; p_uid: string }
+        Returns: boolean
+      }
       finalizar_ruta_carga: {
         Args: { p_carga: string; p_nota: string }
+        Returns: undefined
+      }
+      guardar_equipo_carga: {
+        Args: { p_carga: string; p_usuarios: string[] }
         Returns: undefined
       }
       guardar_orden_productos: { Args: { p_items: Json }; Returns: number }

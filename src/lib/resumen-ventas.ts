@@ -1,11 +1,12 @@
 /** Métodos de pago del resumen de ruta (cada indicador del dashboard abre uno). */
-export type MetodoResumen = "todas" | "efectivo" | "sinpe" | "credito";
+export type MetodoResumen = "todas" | "efectivo" | "sinpe" | "credito" | "externos";
 
 export const METODOS_RESUMEN: { key: MetodoResumen; titulo: string; etiqueta: string }[] = [
   { key: "todas", titulo: "Ventas de hoy", etiqueta: "ventas" },
   { key: "efectivo", titulo: "Cobrado en efectivo", etiqueta: "efectivo" },
   { key: "sinpe", titulo: "Cobrado SINPE / transferencia", etiqueta: "Sinpe" },
   { key: "credito", titulo: "Crédito hoy", etiqueta: "crédito" },
+  { key: "externos", titulo: "Cobros externos", etiqueta: "no suma a la ruta" },
 ];
 
 export function esMetodoResumen(valor: unknown): valor is MetodoResumen {
@@ -24,6 +25,12 @@ export interface FilaCobro {
   cliente: string;
   total: number;
   partes: { efectivo: number; sinpe: number; credito: number };
+  /** Categoría del cobro (contado del día, abono de cuenta anterior…). */
+  categoria?: string;
+  /** Quién registró el movimiento. */
+  usuario?: string;
+  /** Cobrado por alguien fuera del equipo del camión: no suma a la ruta. */
+  externo?: boolean;
 }
 
 export interface FilaResumen {
@@ -33,6 +40,8 @@ export interface FilaResumen {
   cliente: string;
   monto: number;
   etiqueta: string;
+  categoria?: string;
+  usuario?: string;
 }
 
 function etiquetaVenta(f: FilaCobro): string {
@@ -45,19 +54,26 @@ function etiquetaVenta(f: FilaCobro): string {
 /**
  * "todas" muestra solo ventas por su total. Los demás métodos muestran
  * ventas y abonos, con el monto cobrado por ese método (así los totales
- * coinciden con los indicadores del dashboard).
+ * coinciden con los indicadores del dashboard). Los cobros externos solo
+ * aparecen en su propia vista y nunca en las demás.
  */
 export function filtrarResumen(filas: FilaCobro[], metodo: MetodoResumen): FilaResumen[] {
   const out: FilaResumen[] = [];
   for (const f of filas) {
+    const extra = { categoria: f.categoria, usuario: f.usuario };
+    if (metodo === "externos") {
+      if (f.externo) out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto: f.total, etiqueta: infoMetodo(metodo).etiqueta, ...extra });
+      continue;
+    }
+    if (f.externo) continue;
     if (metodo === "todas") {
       if (f.tipo !== "Venta") continue;
-      out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto: f.total, etiqueta: etiquetaVenta(f) });
+      out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto: f.total, etiqueta: etiquetaVenta(f), ...extra });
       continue;
     }
     const monto = metodo === "efectivo" ? f.partes.efectivo : metodo === "sinpe" ? f.partes.sinpe : f.partes.credito;
     if (monto <= 0) continue;
-    out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto, etiqueta: infoMetodo(metodo).etiqueta });
+    out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto, etiqueta: infoMetodo(metodo).etiqueta, ...extra });
   }
   return out;
 }

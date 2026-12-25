@@ -1,3 +1,4 @@
+import { esDelEquipo } from "@/lib/cobros-ruta";
 import { useEffect, useMemo, useState } from "react";
 import { normalizarTexto } from "@/lib/texto-busqueda";
 import { registrarVenta, type CartItem, useVentasCliente, useCliente } from "@/lib/data";
@@ -50,10 +51,10 @@ export function QuickSale({
   const esContado = esClienteContado(cliente?.nombre);
   const { data: cargas } = useCargasCamion();
   const { data: pendientes = [] } = usePendientesCamion();
-  const disponibles = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (c.vendedor_id === user?.id || isAdmin));
+  const disponibles = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (esDelEquipo(c, user?.id) || isAdmin));
   // El inventario queda fijado al camión en ruta de la ruta del cliente: lo que no va a bordo no se puede entregar.
   const deRuta = disponibles.filter((c) => c.ruta_id === cliente?.ruta_id);
-  const carga = deRuta.find((c) => c.vendedor_id === user?.id) ?? deRuta[0];
+  const carga = deRuta.find((c) => esDelEquipo(c, user?.id)) ?? deRuta[0];
   const inventario = carga ? descontarPendientes(carga, pendientes) : [];
   const { data: productos, listo: preciosListos, listaNombre, error: preciosError } = useProductosCliente(cliente?.id, carga?.ruta_id ?? cliente?.ruta_id ?? null);
   const { data: ventasPrev } = useVentasCliente(cliente?.id, 1);

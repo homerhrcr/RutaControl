@@ -1,4 +1,3 @@
-import { desglosarMedio } from "@/lib/pago-mixto";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizarTexto } from "@/lib/texto-busqueda";
@@ -15,6 +14,8 @@ import { HistorialCliente } from "@/components/HistorialCliente";
 import { MapaRutas } from "@/components/MapaRutas";
 import { OrdenRuta } from "@/components/OrdenRuta";
 import { moverAPosicion, ordenarClientesManualmente } from "@/lib/orden-ruta";
+import { equipoDeCarga, esDelEquipo } from "@/lib/cobros-ruta";
+import { useCobrosRuta, useNombresUsuarios } from "@/lib/ruta-equipo";
 import { useCargasCamion, usePendientesCamion, descontarPendientes, disponibleCamion } from "@/lib/carga-camion";
 import { FinalizarRutaButton } from "@/components/EstadoRuta";
 import { useOnline } from "@/lib/offline";
@@ -108,7 +109,7 @@ export function RutaPage() {
   const [contadoBusy, setContadoBusy] = useState(false);
   const [fichaAbierta, setFichaAbierta] = useState(true);
   // Solo rutas con camión cargado y en curso; finalizadas o cerradas desaparecen.
-  const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || c.vendedor_id === user?.id));
+  const cargasEnRuta = (cargas ?? []).filter((c) => c.estado === "en_ruta" && (isAdmin || esDelEquipo(c, user?.id)));
   const rutasActivas = (rutas ?? []).filter((r) => cargasEnRuta.some((c) => c.ruta_id === r.id));
   const misCargas = cargasEnRuta.filter((c) => c.ruta_id === rutaId);
   // productos del camión con unidades libres (sin lo reservado ni lo vendido offline)
@@ -197,45 +198,11 @@ export function RutaPage() {
     [visitadosHoy],
   );
 
-  // resumen del día: de la carga en ruta seleccionada (no del usuario conectado),
+  // resumen de la ruta: de la carga seleccionada (no del usuario conectado),
   // así el vendedor y el administrador ven las mismas cifras reales de la ruta.
-  const cargaIds = misCargas.map((c) => c.id);
-  const vendedoresCarga = Array.from(new Set(misCargas.map((c) => c.vendedor_id).filter(Boolean))) as string[];
-  const { data: resumen } = useQuery({
-    queryKey: ["resumen-dia", user?.id, cargaIds.join(","), rutaId],
-    enabled: !!user,
-    queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const desde = start.toISOString();
-      let qv = supabase.from("ventas").select("total, cliente_id, metodo_pago, medio_pago");
-      qv = cargaIds.length ? qv.in("carga_id", cargaIds) : qv.eq("vendedor_id", user!.id).gte("fecha", desde);
-      const cobradores = vendedoresCarga.length ? vendedoresCarga : [user!.id];
-      // solo abonos de clientes de esta ruta (el abono pertenece a la ruta del cliente)
-      let qa = supabase.from("abonos").select("monto, cliente_id, medio_pago").in("cobrador_id", cobradores).gte("fecha", desde);
-      if (rutaId !== "all") qa = qa.eq("ruta_id", rutaId);
-      const [{ data: ventas, error: ev }, { data: abonos, error: ea }, { data: gastos }] = await Promise.all([
-        qv,
-        qa,
-        supabase.from("gastos").select("monto, ruta_id").gte("fecha", desde),
-      ]);
-      if (ev) throw ev;
-      if (ea) throw ea;
-      const totalVentas = (ventas ?? []).reduce((s, v) => s + Number(v.total), 0);
-      const credito = (ventas ?? []).filter((v) => v.metodo_pago === "credito").reduce((s, v) => s + Number(v.total), 0);
-      const contado = totalVentas - credito;
-      const cobrado = contado + (abonos ?? []).reduce((s, a) => s + Number(a.monto), 0);
-      const gastosTotal = (gastos ?? []).reduce((s, g) => s + Number(g.monto), 0);
-      const visitados = new Set([...(ventas ?? []), ...(abonos ?? [])].map((v) => v.cliente_id).filter(Boolean)).size;
-      let efectivo = 0, electronico = 0;
-      for (const x of [...(ventas ?? []).filter((v) => v.metodo_pago === "contado").map((v) => ({ m: v.medio_pago, t: Number(v.total) })), ...(abonos ?? []).map((a) => ({ m: a.medio_pago, t: Number(a.monto) }))]) {
-        const d = desglosarMedio(x.m, x.t); efectivo += d.efectivo; electronico += d.electronico;
-      }
-      const gastosRuta = (gastos ?? []).filter((g) => rutaId === "all" || g.ruta_id === rutaId).reduce((s, g) => s + Number(g.monto), 0);
-      const efectivoNeto = efectivo - gastosRuta;
-      return { totalVentas, credito, cobrado, gastosTotal, visitados, efectivo, electronico, efectivoNeto };
-    },
-  });
+  // Solo cuenta lo que cobra el equipo del camión; lo de otros usuarios va aparte como cobros externos.
+  const { data: resumen } = useCobrosRuta(misCargas, rutaId === "all" ? null : rutaId);
+  const nombreUsuario = useNombresUsuarios(misCargas, [...misCargas.flatMap(equipoDeCarga), ...(resumen?.externos.cobradores ?? [])]);
 
   const today = todayRouteName();
 
@@ -378,18 +345,30 @@ export function RutaPage() {
       <div className="space-y-4 p-4 md:p-6">
         {fichaAbierta && (
         <div className="space-y-4 [overflow-anchor:none]">
-        {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p></div></div><FinalizarRutaButton carga={c} disabled={!online} /></div>)}
+        {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p><p className="text-xs text-muted-foreground">Equipo del camión: {equipoDeCarga(c).map((id) => nombreUsuario(id, "Vendedor responsable")).join(", ")}</p></div></div>{(isAdmin || c.vendedor_id === user?.id) && <FinalizarRutaButton carga={c} disabled={!online} />}</div>)}
         {/* resumen */}
-        <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8">
+        <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-5">
           <StatCard icon={ShoppingBag} label="Ventas hoy" value={formatCRC(resumen?.totalVentas ?? 0)} resumen="todas" ruta={rutaId === "all" ? undefined : rutaId} />
-          <StatCard icon={Wallet} label="Cobrado hoy" value={formatCRC(resumen?.cobrado ?? 0)} tone="accent" />
+          <StatCard icon={Banknote} label="Contado del día" value={formatCRC(resumen?.contado.total ?? 0)} tone="accent" />
+          <StatCard icon={HandCoins} label="Abonos a ventas del día" value={formatCRC(resumen?.abonosDia.total ?? 0)} tone="accent" />
+          <StatCard icon={History} label="Abonos de cuentas anteriores" value={formatCRC(resumen?.abonosAnteriores.total ?? 0)} tone="accent" />
           <StatCard icon={Wallet} label="Cobrado en efectivo" value={formatCRC(resumen?.efectivo ?? 0)} tone="accent" resumen="efectivo" ruta={rutaId === "all" ? undefined : rutaId} />
-          <StatCard icon={Wallet} label="Total en efectivo" value={formatCRC(resumen?.efectivoNeto ?? 0)} tone={(resumen?.efectivoNeto ?? 0) < 0 ? "destructive" : "accent"} />
           <StatCard icon={Wallet} label="Cobrado SINPE / transferencia" value={formatCRC(resumen?.electronico ?? 0)} tone="accent" resumen="sinpe" ruta={rutaId === "all" ? undefined : rutaId} />
+          <StatCard icon={Receipt} label="Gastos de la ruta" value={formatCRC(resumen?.gastos ?? 0)} tone="destructive" />
+          <StatCard icon={Wallet} label="Total efectivo a entregar" value={formatCRC(resumen?.efectivoNeto ?? 0)} tone={(resumen?.efectivoNeto ?? 0) < 0 ? "destructive" : "accent"} />
           <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" resumen="credito" ruta={rutaId === "all" ? undefined : rutaId} />
-          <StatCard icon={Receipt} label="Gastos hoy" value={formatCRC(resumen?.gastosTotal ?? 0)} tone="destructive" />
           <StatCard icon={Users} label="Clientes visitados" value={String(resumen?.visitados ?? 0)} />
         </div>
+        {(resumen?.externos.cantidad ?? 0) > 0 && (
+          <Link
+            to="/resumen-ruta"
+            search={{ metodo: "externos", ruta: rutaId === "all" ? undefined : rutaId }}
+            className="block rounded-lg border-2 border-warning p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="font-bold">Cobros externos: {formatCRC(resumen?.externos.total ?? 0)}</span>
+            {" · "}{resumen?.externos.cantidad} {resumen?.externos.cantidad === 1 ? "abono registrado" : "abonos registrados"} por {(resumen?.externos.cobradores ?? []).map((id) => nombreUsuario(id)).join(", ") || "otro usuario"}, fuera del equipo del camión. No se suman al efectivo a entregar.
+          </Link>
+        )}
 
         {/* route tabs */}
         <div className="flex flex-wrap gap-2">

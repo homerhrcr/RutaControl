@@ -10,7 +10,7 @@ export function useCargasCamion() {
      queryKey: ["cargas_camion", organizacionActiva?.id], enabled: !!organizacionActiva,
      refetchInterval: 15000, refetchOnWindowFocus: true,
     queryFn: async () => {
-      const { data, error } = await supabase.from("cargas_camion").select("*, rutas(nombre), cargas_camion_detalle(*), ventas(id), pedidos!pedidos_carga_id_fkey(id, estado, venta_id, pedidos_detalle(producto_id, cantidad))").order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("cargas_camion").select("*, rutas(nombre), cargas_camion_detalle(*), cargas_camion_equipo(user_id, nombre), ventas(id), pedidos!pedidos_carga_id_fkey(id, estado, venta_id, pedidos_detalle(producto_id, cantidad))").order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },

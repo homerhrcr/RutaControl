@@ -36,7 +36,6 @@ import {
   ShoppingBag,
   Receipt,
   Wallet,
-  Users,
   History,
   ListOrdered,
   Clock,
@@ -170,7 +169,7 @@ export function RutaPage() {
 
   const today = todayRouteName();
 
-  // Visitados = con venta o abono desde que se abrió la carga (mismo criterio que el indicador).
+  // Visitados = con venta o abono desde que se abrió la carga (lo usa el filtro "Ya visitados").
   const visitadosSet = useMemo(() => new Set<string>(resumen?.visitadosIds ?? []), [resumen]);
 
   // Las visitas solo cambian el estado, nunca la posición manual de los clientes.
@@ -321,9 +320,7 @@ export function RutaPage() {
           <StatCard icon={Wallet} label="Cobrado SINPE / transferencia" value={formatCRC(resumen?.electronico ?? 0)} tone="accent" resumen="sinpe" ruta={rutaId === "all" ? undefined : rutaId} />
           <StatCard icon={Receipt} label="Gastos de la ruta" value={formatCRC(resumen?.gastos ?? 0)} tone="destructive" />
           <StatCard icon={Wallet} label="Total efectivo a entregar" value={formatCRC(resumen?.efectivoNeto ?? 0)} tone={(resumen?.efectivoNeto ?? 0) < 0 ? "destructive" : "accent"} />
-          <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" resumen="credito" ruta={rutaId === "all" ? undefined : rutaId} />
-          <StatCard icon={Users} label="Clientes visitados" value={String(ordenados.filter((c) => visitadosSet.has(c.id)).length)} />
-        </div>
+          <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" resumen="credito" ruta={rutaId === "all" ? undefined : rutaId} />        </div>
         {(resumen?.externos.cantidad ?? 0) > 0 && (
           <Link
             to="/resumen-ruta"

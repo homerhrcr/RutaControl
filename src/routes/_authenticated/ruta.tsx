@@ -344,10 +344,10 @@ export function RutaPage() {
 
       <div className="space-y-4 p-4 md:p-6">
         {fichaAbierta && (
-        <div className="space-y-4 [overflow-anchor:none]">
-        {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary bg-primary/10 p-3"><div className="flex items-center gap-3"><span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-primary" /></span><div><p className="font-bold">En ruta · {c.rutas?.nombre}</p><p className="text-xs text-muted-foreground">{c.vehiculo || "Camión"} · Carga del {c.fecha}</p><p className="text-xs text-muted-foreground">Equipo del camión: {equipoDeCarga(c).map((id) => nombreUsuario(id, "Vendedor responsable")).join(", ")}</p></div></div>{(isAdmin || c.vendedor_id === user?.id) && <FinalizarRutaButton carga={c} disabled={!online} />}</div>)}
+        <div className="space-y-1.5 [overflow-anchor:none]">
+        {misCargas.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary bg-primary/10 px-2 py-1"><div className="flex min-w-0 flex-1 items-center gap-2"><span className="relative flex h-2 w-2 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-primary" /></span><p className="min-w-0 break-words text-[11px] leading-tight text-muted-foreground"><span className="text-sm font-bold text-foreground">En ruta · {c.rutas?.nombre}</span> · {c.vehiculo || "Camión"} · Carga del {c.fecha} · Equipo: {equipoDeCarga(c).map((id) => nombreUsuario(id, "Vendedor responsable")).join(", ")}</p></div>{(isAdmin || c.vendedor_id === user?.id) && <FinalizarRutaButton carga={c} disabled={!online} />}</div>)}
         {/* resumen */}
-        <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-5">
+        <div className="grid min-w-0 grid-cols-2 gap-1 md:grid-cols-3 xl:grid-cols-5">
           <StatCard icon={ShoppingBag} label="Ventas hoy" value={formatCRC(resumen?.totalVentas ?? 0)} resumen="todas" ruta={rutaId === "all" ? undefined : rutaId} />
           <StatCard icon={Banknote} label="Contado del día" value={formatCRC(resumen?.contado.total ?? 0)} tone="accent" />
           <StatCard icon={HandCoins} label="Abonos a ventas del día" value={formatCRC(resumen?.abonosDia.total ?? 0)} tone="accent" />
@@ -363,7 +363,7 @@ export function RutaPage() {
           <Link
             to="/resumen-ruta"
             search={{ metodo: "externos", ruta: rutaId === "all" ? undefined : rutaId }}
-            className="block rounded-lg border-2 border-warning p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block rounded-lg border border-warning px-2 py-1 text-[11px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="font-bold">Cobros externos: {formatCRC(resumen?.externos.total ?? 0)}</span>
             {" · "}{resumen?.externos.cantidad} {resumen?.externos.cantidad === 1 ? "abono registrado" : "abonos registrados"} por {(resumen?.externos.cobradores ?? []).map((id) => nombreUsuario(id)).join(", ") || "otro usuario"}, fuera del equipo del camión. No se suman al efectivo a entregar.
@@ -372,9 +372,9 @@ export function RutaPage() {
 
         {/* route tabs */}
         {(resumen?.otrasRutas.cantidad ?? 0) > 0 && (
-          <Link to="/resumen-ruta" search={{ metodo: "otras-rutas", ruta: rutaId === "all" ? undefined : rutaId }} className="block rounded-lg border-2 border-warning p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Link to="/resumen-ruta" search={{ metodo: "otras-rutas", ruta: rutaId === "all" ? undefined : rutaId }} className="block rounded-lg border border-warning px-2 py-1 text-[11px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="font-bold">Cobros de otra ruta: {formatCRC(resumen?.otrasRutas.total ?? 0)}</span>
-            <p>Efectivo: {formatCRC(resumen?.otrasRutas.efectivo ?? 0)} · SINPE / transferencia: {formatCRC(resumen?.otrasRutas.electronico ?? 0)} · {resumen?.otrasRutas.cantidad} abonos del equipo. No suman a esta ruta. Toque para ver clientes y rutas.</p>
+            {" · "}Efectivo: {formatCRC(resumen?.otrasRutas.efectivo ?? 0)} · SINPE / transferencia: {formatCRC(resumen?.otrasRutas.electronico ?? 0)} · {resumen?.otrasRutas.cantidad} abonos del equipo. No suman a esta ruta. Toque para ver clientes y rutas.
           </Link>
         )}
         <div className="flex flex-wrap gap-2">
@@ -683,12 +683,14 @@ function StatCard({
   const toneClass =
     tone === "accent" ? "bg-accent/15 text-accent" : tone === "warning" ? "bg-warning/20 text-warning" : tone === "destructive" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary";
   const tarjeta = (
-    <Card className={cn("h-full min-w-0 p-3", resumen && "transition-colors hover:border-primary")}>
-      <div className={cn("mb-2 grid h-9 w-9 place-items-center rounded-lg", toneClass)}>
-        <Icon className="h-5 w-5" />
+    <Card className={cn("flex h-full min-w-0 items-center gap-1.5 px-1.5 py-1", resumen && "transition-colors hover:border-primary")}>
+      <div className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md", toneClass)}>
+        <Icon className="h-3.5 w-3.5" />
       </div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="truncate text-lg font-black">{value}</p>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
+        <p className="min-w-0 text-[11px] leading-tight text-muted-foreground">{label}</p>
+        <p className="ml-auto whitespace-nowrap text-sm font-black leading-tight">{value}</p>
+      </div>
     </Card>
   );
   if (!resumen) return tarjeta;
@@ -696,7 +698,7 @@ function StatCard({
     <Link
       to="/resumen-ruta"
       search={{ metodo: resumen, ruta }}
-      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={`Ver resumen: ${label}`}
     >
       {tarjeta}

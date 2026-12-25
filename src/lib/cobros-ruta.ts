@@ -128,7 +128,7 @@ export function calcularCobrosRuta(p: { ventas: VentaRuta[]; abonos: AbonoRuta[]
     totalVentas, credito, contado, abonosDia, abonosAnteriores,
     cobrado: contado.total + abonosDia.total + abonosAnteriores.total,
     efectivo, electronico, gastos, efectivoNeto: efectivo - gastos,
-    externos, otrasRutas, visitados: visitados.size, movimientos,
+    externos, otrasRutas, visitados: visitados.size, visitadosIds: Array.from(visitados), movimientos,
   };
 }
 export type CobrosRuta = ReturnType<typeof calcularCobrosRuta>;

@@ -162,42 +162,6 @@ export function RutaPage() {
     },
   });
 
-  // clientes visitados hoy (ventas o abonos) — para sugerir el siguiente
-  const { data: visitadosHoy } = useQuery({
-    queryKey: ["visitados-hoy", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const [{ data: ventas }, { data: abonos }] = await Promise.all([
-        supabase.from("ventas").select("cliente_id, fecha").gte("fecha", start.toISOString()),
-        supabase.from("abonos").select("cliente_id, fecha").gte("fecha", start.toISOString()),
-      ]);
-      const ids: string[] = [];
-      let lastTime = 0;
-      let lastId = "";
-      for (const v of [...(ventas ?? []), ...(abonos ?? [])]) {
-        if (!v.cliente_id) continue;
-        if (!ids.includes(v.cliente_id)) ids.push(v.cliente_id);
-        const t = new Date(v.fecha as string).getTime();
-        if (t > lastTime) {
-          lastTime = t;
-          lastId = v.cliente_id;
-        }
-      }
-      // Devolvemos un arreglo (serializable) porque la caché se guarda en el
-      // dispositivo para uso sin conexión; un Set se perdería al restaurarla.
-      const ventaIds = Array.from(new Set((ventas ?? []).map((v) => v.cliente_id).filter(Boolean) as string[]));
-      const abonoIds = Array.from(new Set((abonos ?? []).map((a) => a.cliente_id).filter(Boolean) as string[]));
-      return { ids, lastId, ventaIds, abonoIds };
-    },
-  });
-
-  const visitadosSet = useMemo(
-    () => new Set<string>(Array.isArray(visitadosHoy?.ids) ? visitadosHoy!.ids : []),
-    [visitadosHoy],
-  );
-
   // resumen de la ruta: de la carga seleccionada (no del usuario conectado),
   // así el vendedor y el administrador ven las mismas cifras reales de la ruta.
   // Solo cuenta lo que cobra el equipo del camión; lo de otros usuarios va aparte como cobros externos.
@@ -205,6 +169,9 @@ export function RutaPage() {
   const nombreUsuario = useNombresUsuarios(misCargas, [...misCargas.flatMap(equipoDeCarga), ...(resumen?.externos.cobradores ?? [])]);
 
   const today = todayRouteName();
+
+  // Visitados = con venta o abono desde que se abrió la carga (mismo criterio que el indicador).
+  const visitadosSet = useMemo(() => new Set<string>(resumen?.visitadosIds ?? []), [resumen]);
 
   // Las visitas solo cambian el estado, nunca la posición manual de los clientes.
   const ordenados = useMemo(() => {
@@ -217,22 +184,20 @@ export function RutaPage() {
     [ordenados, search],
   );
 
-  // siguiente cliente sugerido: el primero (por orden) que no se ha visitado hoy
+  // siguiente cliente sugerido: el primero (por orden) que no se ha visitado
   const siguienteId = useMemo(() => {
     if (rutaId === "all") return "";
     const pendiente = ordenados.find((c) => !visitadosSet.has(c.id));
     return pendiente?.id ?? "";
   }, [ordenados, visitadosSet, rutaId]);
 
-  // clientes con venta hoy (van a "Ya visitados")
-  const ventasSet = new Set<string>(Array.isArray(visitadosHoy?.ventaIds) ? visitadosHoy!.ventaIds : []);
   // posición real en la ruta (se mantiene dentro de cada sección)
   const posicionDe = new globalThis.Map<string, number>(ordenados.map((c, i) => [c.id as string, i + 1] as [string, number]));
   const pendientes = filtered.filter((c) => !visitadosSet.has(c.id));
-  const conVenta = filtered.filter((c) => ventasSet.has(c.id));
+  const yaVisitados = filtered.filter((c) => visitadosSet.has(c.id));
   const secciones = [
     { key: "pendientes", lista: pendientes },
-    { key: "ventas", lista: conVenta },
+    { key: "ventas", lista: yaVisitados },
   ];
   // una sola lista: todos los clientes o solo los del estado elegido en la barra de filtro
   const listaVisible = filtro === "todas" ? filtered : (secciones.find((s) => s.key === filtro)?.lista ?? filtered);
@@ -357,7 +322,7 @@ export function RutaPage() {
           <StatCard icon={Receipt} label="Gastos de la ruta" value={formatCRC(resumen?.gastos ?? 0)} tone="destructive" />
           <StatCard icon={Wallet} label="Total efectivo a entregar" value={formatCRC(resumen?.efectivoNeto ?? 0)} tone={(resumen?.efectivoNeto ?? 0) < 0 ? "destructive" : "accent"} />
           <StatCard icon={HandCoins} label="Crédito hoy" value={formatCRC(resumen?.credito ?? 0)} tone="warning" resumen="credito" ruta={rutaId === "all" ? undefined : rutaId} />
-          <StatCard icon={Users} label="Clientes visitados" value={String(resumen?.visitados ?? 0)} />
+          <StatCard icon={Users} label="Clientes visitados" value={String(ordenados.filter((c) => visitadosSet.has(c.id)).length)} />
         </div>
         {(resumen?.externos.cantidad ?? 0) > 0 && (
           <Link
@@ -499,7 +464,7 @@ export function RutaPage() {
                 <f.icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{f.label}</span>
                 <span className={cn("ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none", filtro === f.key ? "bg-primary-foreground/20" : "bg-muted text-foreground")}>
-                  {f.key === "todas" ? filtered.length : f.key === "pendientes" ? pendientes.length : conVenta.length}
+                  {f.key === "todas" ? filtered.length : f.key === "pendientes" ? pendientes.length : yaVisitados.length}
                 </span>
               </Button>
             ))}
@@ -620,7 +585,7 @@ export function RutaPage() {
           vendedorId={user?.id ?? ""}
           onClose={() => {
             setEntregaPedido(null);
-            invalidate(["pedidos", "visitados-hoy", "saldos-map"]);
+            invalidate(["pedidos", "resumen-dia", "saldos-map"]);
           }}
         />
       )}

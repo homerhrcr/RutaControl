@@ -365,6 +365,13 @@
       "when": 1798236244192,
       "tag": "0051_cargas_camion_equipo",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798236612069,
+      "tag": "0052_equipo_carga_pago_y_merma",
+      "breakpoints": true
     }
   ]
 }

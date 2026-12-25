@@ -371,6 +371,12 @@ export function RutaPage() {
         )}
 
         {/* route tabs */}
+        {(resumen?.otrasRutas.cantidad ?? 0) > 0 && (
+          <Link to="/resumen-ruta" search={{ metodo: "otras-rutas", ruta: rutaId === "all" ? undefined : rutaId }} className="block rounded-lg border-2 border-warning p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="font-bold">Cobros de otra ruta: {formatCRC(resumen?.otrasRutas.total ?? 0)}</span>
+            <p>Efectivo: {formatCRC(resumen?.otrasRutas.efectivo ?? 0)} · SINPE / transferencia: {formatCRC(resumen?.otrasRutas.electronico ?? 0)} · {resumen?.otrasRutas.cantidad} abonos del equipo. No suman a esta ruta. Toque para ver clientes y rutas.</p>
+          </Link>
+        )}
         <div className="flex flex-wrap gap-2">
           {rutasActivas.map((r) => (
             <Button

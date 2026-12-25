@@ -24,20 +24,31 @@ export function useCobrosRuta(cargas: CargaCobros[], rutaId: string | null, acti
       const d = desde ?? inicio.toISOString();
       let qv = supabase.from("ventas").select("id, fecha, total, cliente_id, metodo_pago, medio_pago, vendedor_id");
       qv = cargaIds.length ? qv.in("carga_id", cargaIds) : qv.eq("vendedor_id", user!.id).gte("fecha", d);
-      let qa = supabase.from("abonos").select("id, fecha, monto, cliente_id, medio_pago, cobrador_id, ruta_id, creditos(venta_id)").gte("fecha", d);
+      let qa = supabase.from("abonos").select("id, fecha, monto, cliente_id, medio_pago, cobrador_id, ruta_id, creditos(venta_id, ruta_id, ventas(ruta_id))").gte("fecha", d);
       // Abonos de esta ruta; los antiguos sin ruta solo cuentan si los cobró el equipo.
-      qa = rutaId ? qa.or(`ruta_id.eq.${rutaId},ruta_id.is.null`) : qa.in("cobrador_id", equipo);
+      qa = rutaId ? qa.or(`ruta_id.eq.${rutaId},ruta_id.is.null${equipo.length ? `,cobrador_id.in.(${equipo.join(",")})` : ""}`) : qa.in("cobrador_id", equipo);
       let qg = supabase.from("gastos").select("monto").gte("fecha", d);
       if (rutaId) qg = qg.eq("ruta_id", rutaId);
       if (hasta) { qa = qa.lte("fecha", hasta); qg = qg.lte("fecha", hasta); }
-      const [{ data: ventas, error: ev }, { data: abonos, error: ea }, { data: gastos, error: eg }] = await Promise.all([qv, qa, qg]);
+      const leerAbonos = async () => {
+        const filas = [];
+        let offset = 0;
+        for (;;) {
+          const { data, error } = await qa.order("id").range(offset, offset + 999);
+          if (error) throw error;
+          if (!data?.length) break;
+          filas.push(...data);
+          offset += data.length;
+        }
+        return filas;
+      };
+      const [{ data: ventas, error: ev }, abonos, { data: gastos, error: eg }] = await Promise.all([qv, leerAbonos(), qg]);
       if (ev) throw ev;
-      if (ea) throw ea;
       if (eg) throw eg;
       const filas: AbonoRuta[] = (abonos ?? [])
         .filter((a) => a.ruta_id || (a.cobrador_id && equipo.includes(a.cobrador_id)))
-        .map((a) => ({ id: a.id, fecha: a.fecha, monto: a.monto, cliente_id: a.cliente_id, medio_pago: a.medio_pago, cobrador_id: a.cobrador_id, venta_id: a.creditos?.venta_id ?? null }));
-      return calcularCobrosRuta({ ventas: ventas ?? [], abonos: filas, gastos: gastos ?? [], equipo });
+        .map((a) => ({ id: a.id, fecha: a.fecha, monto: a.monto, cliente_id: a.cliente_id, medio_pago: a.medio_pago, cobrador_id: a.cobrador_id, venta_id: a.creditos?.venta_id ?? null, ruta_id: a.creditos?.ruta_id ?? a.creditos?.ventas?.ruta_id ?? a.ruta_id }));
+      return calcularCobrosRuta({ ventas: ventas ?? [], abonos: filas, gastos: gastos ?? [], equipo, rutaId });
     },
   });
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { calcularCobrosRuta, equipoDeCarga, esDelEquipo } from "./cobros-ruta";
+import { filtrarResumen } from "./resumen-ventas";
 
 const carga = { vendedor_id: "freddy", cargas_camion_equipo: [{ user_id: "ana" }] };
 const ventas = [
@@ -46,4 +47,41 @@ test("el efectivo a entregar descuenta los gastos de la ruta", () => {
   const r = calcularCobrosRuta({ ventas, abonos: [], gastos: [{ monto: 3000 }, { monto: "500" }], equipo: ["freddy"] });
   expect(r.gastos).toBe(3500);
   expect(r.efectivoNeto).toBe(6500);
+});
+
+test("un cobro del equipo a otra ruta tiene ficha aparte y no altera ningún indicador de esta ruta", () => {
+  const base = { ventas, abonos: [], gastos: [{ monto: 500 }], equipo: equipoDeCarga(carga), rutaId: "jueves" };
+  const original = calcularCobrosRuta(base);
+  const r = calcularCobrosRuta({ ...base, abonos: [
+    { ...abono("otra-efectivo", "ana", 7000, "vieja", "otro-cliente"), ruta_id: "sabado" },
+    { ...abono("otra-sinpe", "freddy", 3000, "vieja", "otro-cliente"), medio_pago: "SINPE", ruta_id: "sabado" },
+  ] });
+  expect(r.otrasRutas).toEqual({ total: 10000, efectivo: 7000, electronico: 3000, cantidad: 2 });
+  for (const indicador of ["efectivo", "electronico", "cobrado", "efectivoNeto", "totalVentas", "credito", "visitados"])
+    expect(r[indicador]).toBe(original[indicador]);
+  expect(r.abonosAnteriores.total).toBe(0);
+  expect(r.externos.total).toBe(0);
+  expect(r.movimientos[0].categoria).toBe("otra_ruta");
+  expect(r.movimientos[0].ruta_id).toBe("sabado");
+});
+
+test("los cobros de otra ruta no se mezclan con externos ni con los cobros propios", () => {
+  const r = calcularCobrosRuta({ ventas: [], equipo: ["freddy"], gastos: [], rutaId: "jueves", abonos: [
+    { ...abono("propio", "freddy", 2000, "vieja"), ruta_id: "jueves" },
+    { ...abono("externo", "susan", 5000, "vieja"), ruta_id: "jueves" },
+    { ...abono("ajeno", "susan", 9000, "vieja"), ruta_id: "sabado" },
+  ] });
+  expect(r.efectivoNeto).toBe(2000);
+  expect(r.externos.total).toBe(5000);
+  expect(r.otrasRutas.total).toBe(0);
+  expect(r.movimientos.map(m => m.id)).not.toContain("ajeno");
+});
+
+test("el listado de otras rutas conserva cliente y ruta y queda fuera de todos los demás resúmenes", () => {
+  const fila = { id: "a1", tipo: "Abono", fecha: "2026-12-24", cliente: "Ana", clienteId: "c1", rutaNombre: "Ruta Sábado", total: 7000, partes: { efectivo: 7000, sinpe: 0, credito: 0 }, otraRuta: true };
+  const listado = filtrarResumen([fila], "otras-rutas");
+  expect(listado).toHaveLength(1);
+  expect(listado[0]).toMatchObject({ clienteId: "c1", rutaNombre: "Ruta Sábado", monto: 7000 });
+  for (const metodo of ["efectivo", "sinpe", "credito", "externos", "todas"])
+    expect(filtrarResumen([fila], metodo)).toEqual([]);
 });

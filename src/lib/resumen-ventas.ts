@@ -1,5 +1,5 @@
 /** Métodos de pago del resumen de ruta (cada indicador del dashboard abre uno). */
-export type MetodoResumen = "todas" | "efectivo" | "sinpe" | "credito" | "externos";
+export type MetodoResumen = "todas" | "efectivo" | "sinpe" | "credito" | "externos" | "otras-rutas";
 
 export const METODOS_RESUMEN: { key: MetodoResumen; titulo: string; etiqueta: string }[] = [
   { key: "todas", titulo: "Ventas de hoy", etiqueta: "ventas" },
@@ -7,6 +7,7 @@ export const METODOS_RESUMEN: { key: MetodoResumen; titulo: string; etiqueta: st
   { key: "sinpe", titulo: "Cobrado SINPE / transferencia", etiqueta: "Sinpe" },
   { key: "credito", titulo: "Crédito hoy", etiqueta: "crédito" },
   { key: "externos", titulo: "Cobros externos", etiqueta: "no suma a la ruta" },
+  { key: "otras-rutas", titulo: "Cobros de otra ruta", etiqueta: "no suma a esta ruta" },
 ];
 
 export function esMetodoResumen(valor: unknown): valor is MetodoResumen {
@@ -31,9 +32,14 @@ export interface FilaCobro {
   usuario?: string;
   /** Cobrado por alguien fuera del equipo del camión: no suma a la ruta. */
   externo?: boolean;
+  otraRuta?: boolean;
+  clienteId?: string | null;
+  rutaNombre?: string;
 }
 
 export interface FilaResumen {
+  clienteId?: string | null;
+  rutaNombre?: string;
   id: string;
   tipo: "Venta" | "Abono";
   fecha: string;
@@ -60,7 +66,12 @@ function etiquetaVenta(f: FilaCobro): string {
 export function filtrarResumen(filas: FilaCobro[], metodo: MetodoResumen): FilaResumen[] {
   const out: FilaResumen[] = [];
   for (const f of filas) {
-    const extra = { categoria: f.categoria, usuario: f.usuario };
+    const extra = { categoria: f.categoria, usuario: f.usuario, clienteId: f.clienteId, rutaNombre: f.rutaNombre };
+    if (metodo === "otras-rutas") {
+      if (f.otraRuta) out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto: f.total, etiqueta: etiquetaVenta(f), ...extra });
+      continue;
+    }
+    if (f.otraRuta) continue;
     if (metodo === "externos") {
       if (f.externo) out.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, cliente: f.cliente, monto: f.total, etiqueta: infoMetodo(metodo).etiqueta, ...extra });
       continue;

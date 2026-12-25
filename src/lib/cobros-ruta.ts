@@ -16,7 +16,7 @@ export function esDelEquipo(carga: CargaConEquipo, usuarioId: string | null | un
   return !!usuarioId && equipoDeCarga(carga).includes(usuarioId);
 }
 
-export type CategoriaCobro = "contado" | "credito" | "abono_dia" | "abono_anterior" | "externo";
+export type CategoriaCobro = "contado" | "credito" | "abono_dia" | "abono_anterior" | "externo" | "otra_ruta";
 
 export const CATEGORIA_LABEL: Record<CategoriaCobro, string> = {
   contado: "Contado del día",
@@ -24,6 +24,7 @@ export const CATEGORIA_LABEL: Record<CategoriaCobro, string> = {
   abono_dia: "Abono a venta del día",
   abono_anterior: "Abono de cuenta anterior",
   externo: "Cobro externo · no suma a la ruta",
+  otra_ruta: "Cobro de otra ruta · no suma a esta ruta",
 };
 
 export interface VentaRuta {
@@ -45,6 +46,7 @@ export interface AbonoRuta {
   cobrador_id: string | null;
   /** Venta que originó la deuda abonada (null en saldos históricos). */
   venta_id: string | null;
+  ruta_id?: string | null;
 }
 
 export interface MovimientoRuta {
@@ -58,6 +60,7 @@ export interface MovimientoRuta {
   efectivo: number;
   electronico: number;
   credito: number;
+  ruta_id?: string | null;
 }
 
 interface Subtotal { efectivo: number; electronico: number; total: number }
@@ -68,11 +71,12 @@ const cero = (): Subtotal => ({ efectivo: 0, electronico: 0, total: 0 });
  * los abonos de otros usuarios quedan aparte como «cobros externos» y nunca
  * entran al efectivo a entregar.
  */
-export function calcularCobrosRuta(p: { ventas: VentaRuta[]; abonos: AbonoRuta[]; gastos: { monto: number | string }[]; equipo: string[] }) {
+export function calcularCobrosRuta(p: { ventas: VentaRuta[]; abonos: AbonoRuta[]; gastos: { monto: number | string }[]; equipo: string[]; rutaId?: string | null }) {
   const equipo = new Set(p.equipo);
   const ventasDelDia = new Set(p.ventas.map((v) => v.id));
   const contado = cero(), abonosDia = cero(), abonosAnteriores = cero();
   const externos = { total: 0, cantidad: 0, cobradores: [] as string[] };
+  const otrasRutas = { ...cero(), cantidad: 0 };
   const movimientos: MovimientoRuta[] = [];
   const visitados = new Set<string>();
   let totalVentas = 0, credito = 0;
@@ -95,7 +99,14 @@ export function calcularCobrosRuta(p: { ventas: VentaRuta[]; abonos: AbonoRuta[]
   for (const a of p.abonos) {
     const monto = Number(a.monto);
     const d = desglosarMedio(a.medio_pago, monto);
-    const base = { id: a.id, tipo: "Abono" as const, fecha: a.fecha, cliente_id: a.cliente_id, usuario_id: a.cobrador_id, total: monto, efectivo: d.efectivo, electronico: d.electronico, credito: 0 };
+    const base = { id: a.id, tipo: "Abono" as const, fecha: a.fecha, cliente_id: a.cliente_id, usuario_id: a.cobrador_id, ruta_id: a.ruta_id ?? null, total: monto, efectivo: d.efectivo, electronico: d.electronico, credito: 0 };
+    if (p.rutaId && a.ruta_id && a.ruta_id !== p.rutaId) {
+      if (a.cobrador_id && equipo.has(a.cobrador_id)) {
+        otrasRutas.total += monto; otrasRutas.efectivo += d.efectivo; otrasRutas.electronico += d.electronico; otrasRutas.cantidad += 1;
+        movimientos.push({ ...base, categoria: "otra_ruta" });
+      }
+      continue;
+    }
     if (!a.cobrador_id || !equipo.has(a.cobrador_id)) {
       externos.total += monto; externos.cantidad += 1;
       if (a.cobrador_id && !externos.cobradores.includes(a.cobrador_id)) externos.cobradores.push(a.cobrador_id);
@@ -117,7 +128,7 @@ export function calcularCobrosRuta(p: { ventas: VentaRuta[]; abonos: AbonoRuta[]
     totalVentas, credito, contado, abonosDia, abonosAnteriores,
     cobrado: contado.total + abonosDia.total + abonosAnteriores.total,
     efectivo, electronico, gastos, efectivoNeto: efectivo - gastos,
-    externos, visitados: visitados.size, movimientos,
+    externos, otrasRutas, visitados: visitados.size, movimientos,
   };
 }
 export type CobrosRuta = ReturnType<typeof calcularCobrosRuta>;

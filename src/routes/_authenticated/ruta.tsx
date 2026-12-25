@@ -498,6 +498,9 @@ export function RutaPage() {
               >
                 <f.icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{f.label}</span>
+                <span className={cn("ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none", filtro === f.key ? "bg-primary-foreground/20" : "bg-muted text-foreground")}>
+                  {f.key === "todas" ? filtered.length : f.key === "pendientes" ? pendientes.length : conVenta.length}
+                </span>
               </Button>
             ))}
           </div>
